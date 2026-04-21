@@ -1,0 +1,102 @@
+{
+  "projectType": "saas",
+  "projectName": "AutoZone ITLA",
+  "projectDescription": "A Flutter mobile app for comprehensive vehicle management, allowing users to track maintenance, fuel, tire status, expenses, and engage with an automotive community forum and news feed.",
+  "theme": "almond",
+  "primaryColor": "#D32F2F",
+  "lightColor": "#FFEBEE",
+  "darkColor": "#B71C1C",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Getting Started",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Authentication",
+            "pages": ["auth/registration", "auth/login"]
+          }
+        ]
+      },
+      {
+        "tab": "Features",
+        "groups": [
+          {
+            "group": "Vehicle Management",
+            "pages": ["features/vehicles", "features/maintenance", "features/fuel", "features/tires", "features/expenses"]
+          },
+          {
+            "group": "Community & Content",
+            "pages": ["features/forum", "features/news", "features/videos", "features/catalog"]
+          },
+          {
+            "group": "Profile",
+            "pages": ["features/profile"]
+          }
+        ]
+      },
+      {
+        "tab": "Technical Reference",
+        "groups": [
+          {
+            "group": "Architecture",
+            "pages": ["reference/architecture", "reference/state-management"]
+          },
+          {
+            "group": "API Integration",
+            "pages": ["reference/api-overview", "reference/endpoints"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["reference/navigation", "reference/theming"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Vehicle registration with photo upload, plate, chassis, make, model, year, and wheel count",
+    "Maintenance tracking with multi-photo gallery, cost, parts used, and date",
+    "Fuel and oil change logging with quantity, unit, and cost per vehicle",
+    "Tire status management with per-position state (good/fair/bad/replaced) and flat tire log",
+    "Expenses and income tracking by category with paginated lists and financial summaries",
+    "Community forum with public read access and authenticated posting/replies",
+    "Automotive news feed with HTML content and images",
+    "Educational YouTube video gallery with in-app playback",
+    "Vehicle catalog with search/filter by brand, model, year, and price range",
+    "JWT authentication with automatic token refresh via Dio interceptor",
+    "Riverpod state management with code generation and AsyncValue patterns",
+    "Dark/light theme support with Material 3 design system"
+  ],
+  "publicApiSurface": [
+    "POST /auth/registro — register with ITLA student ID",
+    "POST /auth/activar — activate account with token and password",
+    "POST /auth/login — login with matricula and password",
+    "POST /auth/refresh — refresh JWT token",
+    "GET /vehiculos — list user vehicles with search and pagination",
+    "POST /vehiculos — create vehicle (multipart with optional photo)",
+    "GET /vehiculos/detalle?id= — vehicle detail with financial summary",
+    "POST /vehiculos/editar — update vehicle data",
+    "GET /mantenimientos?vehiculo_id=&tipo= — list maintenance records",
+    "POST /mantenimientos — create maintenance record",
+    "POST /mantenimientos/fotos — upload up to 5 maintenance photos",
+    "GET /combustibles?vehiculo_id=&tipo= — list fuel/oil records",
+    "POST /combustibles — log fuel or oil change",
+    "GET /gomas?vehiculo_id= — get tire statuses",
+    "POST /gomas/actualizar — update tire state",
+    "POST /gomas/pinchazos — log a flat tire",
+    "GET /gastos?vehiculo_id= — list expenses",
+    "POST /gastos — create expense",
+    "GET /ingresos?vehiculo_id= — list income records",
+    "POST /ingresos — create income record",
+    "GET /publico/foro — public forum topics list",
+    "POST /foro/crear — create forum topic (authenticated)",
+    "POST /foro/responder — reply to forum topic (authenticated)",
+    "GET /noticias — latest automotive news",
+    "GET /videos — educational YouTube video list",
+    "GET /catalogo — searchable vehicle catalog"
+  ]
+}

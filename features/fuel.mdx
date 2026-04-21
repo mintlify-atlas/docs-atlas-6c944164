@@ -1,0 +1,123 @@
+---
+title: 'Log fuel fill-ups and oil changes'
+description: 'Track combustible fill-ups and aceite changes with quantity, unit, and cost. View records in separate tabs for fuel and oil on each vehicle.'
+---
+
+The Fuel module keeps a running log of every time you fill the tank or change the oil. Both types of entries are managed on the same screen and stored under the same endpoint, distinguished by their `tipo` field. You must be logged in to access this feature.
+
+## Getting to fuel and oil records
+
+Open the detail screen for any vehicle, then tap **Combustible** in the module grid. The screen opens with two tabs — **Combustible** (fuel fill-ups) and **Aceite** (oil changes) — each showing only its own records. You can also tap the floating action button to log a new entry from either tab.
+
+## Logging a new entry
+
+Tap the **+** icon in the app bar or the floating action button.
+
+<Steps>
+  <Step title="Select the type">
+    Use the segmented button at the top of the form to choose between **Combustible** and **Aceite**. Your selection here changes the available unit options in the next step.
+  </Step>
+  <Step title="Enter the quantity">
+    Type the **Cantidad** — how much fuel or oil was added (e.g. `15.5`).
+  </Step>
+  <Step title="Choose the unit">
+    Pick the **Unidad** from the dropdown:
+    - For **Combustible**: `galones` or `litros`
+    - For **Aceite**: `qt` (quarts) or `litros`
+  </Step>
+  <Step title="Enter the cost">
+    Type the **Monto** in Dominican pesos (RD$). For example, a 15-gallon fill-up might cost `3800`.
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar**. The entry is saved and the list refreshes automatically.
+  </Step>
+</Steps>
+
+<Note>
+  The date is recorded automatically by the server at the time of submission. There is no manual date field on the creation form.
+</Note>
+
+## Reading the tabs
+
+Each tab pulls its records from the same endpoint with a different `tipo` filter so that fuel and oil totals never mix. The card for each entry shows the quantity with its unit, the amount paid in RD$, and the date the entry was logged.
+
+<Tip>
+  The vehicle detail screen shows a combined **Combustible** total in the financial summary. That figure is the sum of both fuel and oil entries for the vehicle.
+</Tip>
+
+## API reference
+
+### List fuel and oil records
+
+```http
+GET /combustibles?vehiculo_id={id}
+```
+
+<ParamField path="query.vehiculo_id" type="number" required>
+  ID of the vehicle whose records you want.
+</ParamField>
+
+<ParamField path="query.tipo" type="string">
+  Filter by type. Pass `combustible` or `aceite`. Omit to retrieve all entries.
+</ParamField>
+
+### Create a fuel or oil entry
+
+```http
+POST /combustibles
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json Fuel fill-up example
+{
+  "vehiculo_id": 42,
+  "tipo": "combustible",
+  "cantidad": 15.5,
+  "unidad": "galones",
+  "monto": 3800
+}
+```
+
+```json Oil change example
+{
+  "vehiculo_id": 42,
+  "tipo": "aceite",
+  "cantidad": 5,
+  "unidad": "qt",
+  "monto": 1200
+}
+```
+
+## Fuel / oil model fields
+
+<ResponseField name="id" type="number" required>
+  Unique entry identifier.
+</ResponseField>
+
+<ResponseField name="vehiculoId" type="number" required>
+  ID of the vehicle this entry belongs to.
+</ResponseField>
+
+<ResponseField name="tipo" type="string" required>
+  Entry type. Either `combustible` (fuel) or `aceite` (oil).
+</ResponseField>
+
+<ResponseField name="cantidad" type="number" required>
+  Quantity of fuel or oil added.
+</ResponseField>
+
+<ResponseField name="unidad" type="string" required>
+  Unit of measurement. `galones` or `litros` for fuel; `qt` or `litros` for oil.
+</ResponseField>
+
+<ResponseField name="monto" type="number" required>
+  Cost of the fill-up or oil change in RD$.
+</ResponseField>
+
+<ResponseField name="fecha" type="string">
+  ISO 8601 date string set by the server at the time of creation.
+</ResponseField>

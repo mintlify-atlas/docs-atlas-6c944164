@@ -1,0 +1,153 @@
+---
+title: 'Track vehicle maintenance and service history'
+description: 'Log maintenance records with service type, cost, parts used, and up to five photos. Filter by type and browse a photo gallery for each record.'
+---
+
+The Maintenance module gives you a permanent service log for each vehicle. Every time you visit a mechanic, replace a part, or perform any service, you can record the type of work, how much it cost, which parts were used, and attach up to five photos as evidence. You must be logged in to use this feature.
+
+## Getting to maintenance records
+
+Open the detail screen for any vehicle, then tap **Mantenimientos** in the module grid. The list screen shows all service records for that vehicle, sorted by date, with a filter row at the top to narrow results by service type.
+
+## Creating a maintenance record
+
+Tap the **+** icon in the app bar to open the form.
+
+<Steps>
+  <Step title="Describe the service">
+    Enter the **Tipo** (service type). Common examples: `Cambio de aceite`, `Frenos`, `Cambio de correa`, `Alineación`. This field is free text — type whatever describes the work done.
+  </Step>
+  <Step title="Enter the cost">
+    Type the **Costo** in Dominican pesos (RD$). Use a decimal point for cents if needed (e.g. `3500.00`).
+  </Step>
+  <Step title="List the parts (optional)">
+    Fill in **Piezas utilizadas** with a description of the parts replaced or consumed. This field is optional — leave it blank if not applicable.
+  </Step>
+  <Step title="Set the date">
+    Tap the **Fecha** field to open the date picker and select when the service was performed.
+  </Step>
+  <Step title="Attach photos (optional)">
+    Tap **+ Agregar foto** to pick images from your gallery or take new ones. You can add up to five photos per record. Thumbnails appear in the form as you select them.
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar Mantenimiento**. The app first creates the maintenance record, then — if you added photos — sends them in a separate request. Both steps are handled automatically.
+  </Step>
+</Steps>
+
+<Note>
+  Photos are uploaded in a second request after the record is created. The app needs the `mantenimiento_id` returned by the first call before it can associate photos with the record.
+</Note>
+
+## Filtering records
+
+The chip row at the top of the list lets you filter by service type. Tap **Todos** to clear the filter and see every record, or tap a specific type chip to show only matching records.
+
+## Viewing a record
+
+Tap any item in the list to open the detail screen. If the record has photos, a carousel at the top lets you swipe through them. Below the carousel you'll see the date, cost, and parts information.
+
+<Tip>
+  Photos are stored at their full resolution on your side and automatically compressed to a maximum of 100 KB on the server. You can send images up to 20 MB each.
+</Tip>
+
+## API reference
+
+### List maintenance records
+
+```http
+GET /mantenimientos?vehiculo_id={id}
+```
+
+<ParamField path="query.vehiculo_id" type="number" required>
+  ID of the vehicle whose records you want to retrieve.
+</ParamField>
+
+<ParamField path="query.tipo" type="string">
+  Filter records by service type (exact match).
+</ParamField>
+
+### Create a maintenance record
+
+```http
+POST /mantenimientos
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json datax example
+{
+  "vehiculo_id": 42,
+  "tipo": "Cambio de aceite",
+  "costo": 2800.00,
+  "piezas": "Filtro de aceite, aceite sintético 5W-30",
+  "fecha": "2026-04-15"
+}
+```
+
+### Get maintenance record detail
+
+```http
+GET /mantenimientos/detalle?id={mantenimiento_id}
+```
+
+Returns the full record including the `fotos` array of photo URLs.
+
+### Upload maintenance photos
+
+```http
+POST /mantenimientos/fotos
+Content-Type: multipart/form-data
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON string identifying the record: `{"mantenimiento_id": 17}`
+</ParamField>
+
+<ParamField path="body.foto" type="file">
+  A photo file. Repeat this field up to five times — one field per photo. Each file can be up to 20 MB; the server compresses each to 100 KB.
+</ParamField>
+
+```bash Example upload with two photos
+curl -X POST https://taller-itla.ia3x.com/api/mantenimientos/fotos \
+  -H "Authorization: Bearer <token>" \
+  -F 'datax={"mantenimiento_id":17}' \
+  -F "foto=@/path/to/photo1.jpg" \
+  -F "foto=@/path/to/photo2.jpg"
+```
+
+<Warning>
+  Send at most five `foto` fields per request. Additional files beyond the fifth will be ignored by the server.
+</Warning>
+
+## Maintenance model fields
+
+<ResponseField name="id" type="number" required>
+  Unique maintenance record identifier.
+</ResponseField>
+
+<ResponseField name="vehiculoId" type="number" required>
+  ID of the vehicle this record belongs to.
+</ResponseField>
+
+<ResponseField name="tipo" type="string" required>
+  Description of the service performed (e.g. `Cambio de aceite`).
+</ResponseField>
+
+<ResponseField name="costo" type="number" required>
+  Total cost of the service in RD$.
+</ResponseField>
+
+<ResponseField name="piezas" type="string">
+  Parts used or replaced. `null` if not provided.
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Date of the service in `YYYY-MM-DD` format.
+</ResponseField>
+
+<ResponseField name="fotos" type="string[]">
+  Array of proxied image URLs (`/imagen?file=<path>`). Empty array if no photos were uploaded.
+</ResponseField>

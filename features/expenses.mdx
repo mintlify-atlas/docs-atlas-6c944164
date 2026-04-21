@@ -1,0 +1,215 @@
+---
+title: 'Track expenses and income for each vehicle'
+description: 'Log categorized expenses like insurance and fines, record vehicle income, and see a live financial balance summary on every vehicle detail screen.'
+---
+
+The Expenses and Income module gives you a full financial picture for each vehicle beyond just maintenance and fuel. You can log any kind of outflow — insurance premiums, parking fees, traffic fines, and more — alongside any income the vehicle generates. A summary card on the vehicle detail screen shows the net balance at all times. You must be logged in to use this feature.
+
+## Accessing expenses and income
+
+Open the detail screen for any vehicle. You'll find two separate entry points in the module grid:
+
+- **Gastos** — categorized expenses (outflows)
+- **Ingresos** — income entries (inflows)
+
+Each opens its own list screen with a total summary card pinned at the top.
+
+## Logging an expense
+
+<Steps>
+  <Step title="Open the expense form">
+    From the Gastos list screen, tap the **+** icon in the app bar.
+  </Step>
+  <Step title="Select a category">
+    Tap the **Categoría** dropdown. Categories are loaded from the API and include options such as insurance (Seguros), parking, traffic fines (Multas), and others. The list is dynamic — new categories may be added over time.
+  </Step>
+  <Step title="Enter the amount">
+    Type the **Monto** in Dominican pesos (RD$), for example `1500.00`.
+  </Step>
+  <Step title="Add a description">
+    Type a short **Descripción** explaining the expense (e.g. `SOAT renewal`, `Monthly parking space`).
+  </Step>
+  <Step title="Set the date">
+    Tap the **Fecha** field and pick the date the expense occurred.
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar Gasto**. The new entry appears at the top of the list and the total summary updates immediately.
+  </Step>
+</Steps>
+
+## Logging income
+
+<Steps>
+  <Step title="Open the income form">
+    From the Ingresos list screen, tap the **+** icon in the app bar.
+  </Step>
+  <Step title="Enter the amount">
+    Type the **Monto** in RD$ (e.g. `5000.00`).
+  </Step>
+  <Step title="Add a concept">
+    Type the **Concepto** — a label for what the income was for (e.g. `Taxi fare`, `Delivery service`).
+  </Step>
+  <Step title="Set the date">
+    Tap the **Fecha** field and pick the date the income was received.
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar Ingreso**. The entry is added to the list and the running total updates.
+  </Step>
+</Steps>
+
+## Financial summary on the vehicle detail screen
+
+The vehicle detail screen aggregates data from all sub-modules into a single financial overview:
+
+<CardGroup cols={2}>
+  <Card title="Outflows" icon="arrow-down">
+    Mantenimientos + Combustible + Gastos. Displayed in red to indicate money spent.
+  </Card>
+  <Card title="Inflows" icon="arrow-up">
+    Ingresos total. Displayed in green to indicate money received.
+  </Card>
+</CardGroup>
+
+The **Balance** row shows Ingresos minus all outflows. A positive balance appears in green; a negative balance appears in red.
+
+<Tip>
+  Both the Gastos and Ingresos list screens use paginated loading via infinite scroll. The summary card totals reflect all records across all pages, not just the ones currently visible on screen.
+</Tip>
+
+## API reference
+
+### Get expense categories
+
+```http
+GET /gastos/categorias
+```
+
+Returns the list of available categories. No parameters required.
+
+<ResponseField name="id" type="number" required>
+  Category identifier. Pass this as `categoriaId` when creating an expense.
+</ResponseField>
+
+<ResponseField name="nombre" type="string" required>
+  Human-readable category name (e.g. `Seguros`, `Parking`, `Multas`).
+</ResponseField>
+
+### List expenses
+
+```http
+GET /gastos?vehiculo_id={id}
+```
+
+<ParamField path="query.vehiculo_id" type="number" required>
+  ID of the vehicle whose expenses you want to retrieve.
+</ParamField>
+
+### Create an expense
+
+```http
+POST /gastos
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json datax example
+{
+  "vehiculo_id": 42,
+  "categoriaId": 3,
+  "monto": 1500.00,
+  "descripcion": "SOAT renewal",
+  "fecha": "2026-04-01"
+}
+```
+
+### List income
+
+```http
+GET /ingresos?vehiculo_id={id}
+```
+
+<ParamField path="query.vehiculo_id" type="number" required>
+  ID of the vehicle whose income records you want to retrieve.
+</ParamField>
+
+### Create an income entry
+
+```http
+POST /ingresos
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json datax example
+{
+  "vehiculo_id": 42,
+  "monto": 5000.00,
+  "concepto": "Taxi fare",
+  "fecha": "2026-04-05"
+}
+```
+
+## Model fields
+
+### Expense (Gasto)
+
+<ResponseField name="id" type="number" required>
+  Unique expense record identifier.
+</ResponseField>
+
+<ResponseField name="vehiculoId" type="number" required>
+  ID of the vehicle this expense belongs to.
+</ResponseField>
+
+<ResponseField name="categoria" type="object" required>
+  The expense category.
+
+  <Expandable title="CategoriaGasto fields">
+    <ResponseField name="id" type="number" required>
+      Category identifier.
+    </ResponseField>
+    <ResponseField name="nombre" type="string" required>
+      Category name (e.g. `Seguros`, `Multas`, `Parking`).
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="monto" type="number" required>
+  Expense amount in RD$.
+</ResponseField>
+
+<ResponseField name="descripcion" type="string" required>
+  Short description of the expense.
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Date of the expense in `YYYY-MM-DD` format.
+</ResponseField>
+
+### Income (Ingreso)
+
+<ResponseField name="id" type="number" required>
+  Unique income record identifier.
+</ResponseField>
+
+<ResponseField name="vehiculoId" type="number" required>
+  ID of the vehicle this income belongs to.
+</ResponseField>
+
+<ResponseField name="monto" type="number" required>
+  Income amount in RD$.
+</ResponseField>
+
+<ResponseField name="concepto" type="string" required>
+  Label describing what the income was for (e.g. `Taxi fare`).
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Date the income was received, in `YYYY-MM-DD` format.
+</ResponseField>

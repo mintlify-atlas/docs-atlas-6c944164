@@ -1,0 +1,360 @@
+---
+title: 'App navigation and routing with go_router'
+description: 'Route tree, StatefulShellRoute tabs, public vs. protected redirect logic, deep-link patterns, and state.extra object passing used throughout the app.'
+---
+
+AutoZone ITLA uses the [`go_router`](https://pub.dev/packages/go_router) package (v14.6.2) for all in-app navigation. The router is provided through a Riverpod-generated `appRouterProvider` that watches `authStateNotifierProvider`, so the redirect logic re-evaluates automatically whenever the authentication state changes.
+
+## Architecture overview
+
+<Columns cols={2}>
+  <Card title="StatefulShellRoute.indexedStack" icon="layers">
+    The six bottom-navigation tabs are implemented as a `StatefulShellRoute.indexedStack`. Each branch preserves its own navigation stack and scroll position when the user switches tabs.
+  </Card>
+  <Card title="Auth guard via redirect" icon="shield">
+    A synchronous `redirect` callback runs on every navigation event. Protected routes redirect to `/login`; authenticated users trying to access auth routes are bounced to `/`.
+  </Card>
+</Columns>
+
+## Bottom navigation tabs
+
+The `MainScaffold` widget renders a `NavigationBar` with one item per `StatefulShellBranch`. The branches, in index order, are:
+
+| Index | Label | Path | Auth required |
+|-------|-------|------|---------------|
+| 0 | Home | `/` | No |
+| 1 | Vehículos | `/vehiculos` | Yes |
+| 2 | Foro | `/foro` | No (read-only) |
+| 3 | Noticias | `/noticias` | No |
+| 4 | Catálogo | `/catalogo` | No |
+| 5 | Perfil | `/perfil` | Yes |
+
+<Note>
+  The spec lists 5 bottom tabs (Home, Vehículos, Foro, Noticias, Perfil). The actual `app_router.dart` file defines **6** `StatefulShellBranch` entries, with Catálogo added as its own tab between Noticias and Perfil.
+</Note>
+
+## Authentication guard
+
+The `redirect` callback inspects `authStateNotifierProvider` and applies two rules:
+
+1. **Unauthenticated users** are redirected to `/login` for any route that is not in the public allowlist.
+2. **Authenticated users** are redirected to `/` if they land on an auth route (`/login`, `/registro`, `/activar`).
+
+```dart app_router.dart
+redirect: (context, state) {
+  final loggedIn = authState.valueOrNull != null;
+  final location = state.matchedLocation;
+
+  if (!loggedIn) {
+    final isPublic = location == '/' ||
+        location == '/login' ||
+        location == '/registro' ||
+        location == '/activar' ||
+        location == '/acerca' ||
+        location == '/catalogo' ||
+        location == '/foro' ||
+        location.startsWith('/foro/');
+    if (!isPublic) return '/login';
+  }
+
+  if (loggedIn &&
+      (location == '/login' ||
+          location == '/registro' ||
+          location == '/activar')) {
+    return '/';
+  }
+
+  return null;
+},
+```
+
+### Public routes (no auth required)
+
+| Path | Screen |
+|------|--------|
+| `/` | `HomeScreen` |
+| `/login` | `LoginScreen` |
+| `/registro` | `RegistroScreen` |
+| `/activar` | `ActivacionScreen` |
+| `/acerca` | `AcercaDeScreen` |
+| `/catalogo` | `CatalogoListScreen` |
+| `/foro` | `ForoListScreen` |
+| `/foro/detalle/:id` | `ForoDetalleScreen` |
+
+<Note>
+  `/noticias`, `/noticias/:id`, and `/videos` are not in the explicit public allowlist in the redirect guard. Unauthenticated users navigating to these routes directly will be redirected to `/login`. They are accessible from the Home screen quick-access grid only after the shell has already mounted, or by logging in first. The catalog and forum are explicitly public.
+</Note>
+
+### Protected routes (auth required)
+
+Any route not in the public list above redirects to `/login` when the user is unauthenticated.
+
+| Path pattern | Screen |
+|--------------|--------|
+| `/vehiculos` | `VehiculosListScreen` |
+| `/vehiculos/nuevo` | `VehiculoFormScreen` |
+| `/vehiculos/editar` | `VehiculoFormScreen` (edit mode, `extra: Vehiculo`) |
+| `/vehiculos/:id` | `VehiculoDetalleScreen` |
+| `/vehiculos/:id/editar` | `VehiculoFormScreen` (nested edit, `extra: Vehiculo`) |
+| `/vehiculos/:id/mantenimientos` | `MantenimientosListScreen` |
+| `/vehiculos/:id/combustible` | `CombustibleListScreen` |
+| `/vehiculos/:id/gomas` | `GomasScreen` |
+| `/vehiculos/:id/gastos` | `GastosListScreen` |
+| `/vehiculos/:id/ingresos` | `IngresosListScreen` |
+| `/mantenimientos/vehiculo/:id` | `MantenimientosListScreen` |
+| `/mantenimientos/nuevo` | `MantenimientoFormScreen` (`extra: int vehiculoId`) |
+| `/mantenimientos/:id` | `MantenimientoDetalleScreen` |
+| `/combustible/vehiculo/:id` | `CombustibleListScreen` |
+| `/combustible/nuevo` | `CombustibleFormScreen` (`extra: Map<String,dynamic>`) |
+| `/gomas/vehiculo/:id` | `GomasScreen` |
+| `/gastos/vehiculo/:id` | `GastosListScreen` |
+| `/gastos/nuevo` | `GastoFormScreen` (`extra: int vehiculoId`) |
+| `/ingresos/vehiculo/:id` | `IngresosListScreen` |
+| `/ingresos/nuevo` | `IngresoFormScreen` (`extra: int vehiculoId`) |
+| `/perfil` | `PerfilScreen` |
+| `/foro/nuevo` | `ForoCrearScreen` |
+
+## Full route tree
+
+The complete router definition from `app_router.dart`:
+
+```dart app_router.dart
+@riverpod
+GoRouter appRouter(AppRouterRef ref) {
+  final authState = ref.watch(authStateNotifierProvider);
+
+  return GoRouter(
+    initialLocation: '/',
+    redirect: (context, state) {
+      final loggedIn = authState.valueOrNull != null;
+      final location = state.matchedLocation;
+
+      if (!loggedIn) {
+        final isPublic = location == '/' ||
+            location == '/login' ||
+            location == '/registro' ||
+            location == '/activar' ||
+            location == '/acerca' ||
+            location == '/catalogo' ||
+            location == '/foro' ||
+            location.startsWith('/foro/');
+        if (!isPublic) return '/login';
+      }
+
+      if (loggedIn &&
+          (location == '/login' ||
+              location == '/registro' ||
+              location == '/activar')) {
+        return '/';
+      }
+
+      return null;
+    },
+    routes: [
+      // ── Standalone auth routes ────────────────────────────────────
+      GoRoute(path: '/login',    builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/registro', builder: (_, __) => const RegistroScreen()),
+      GoRoute(path: '/activar',  builder: (_, __) => const ActivacionScreen()),
+      GoRoute(path: '/acerca',   builder: (_, __) => const AcercaDeScreen()),
+
+      // ── Bottom-nav shell (6 branches) ────────────────────────────
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => MainScaffold(shell: shell),
+        branches: [
+          // Tab 0 — Home
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/', builder: (_, __) => const HomeScreen()),
+          ]),
+
+          // Tab 1 — Vehículos
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/vehiculos',
+              builder: (_, __) => const VehiculosListScreen(),
+              routes: [
+                GoRoute(path: 'nuevo', builder: (_, __) => const VehiculoFormScreen()),
+                GoRoute(
+                  path: 'editar',
+                  builder: (_, s) => VehiculoFormScreen(vehiculo: s.extra as Vehiculo?),
+                ),
+                GoRoute(
+                  path: ':id',
+                  builder: (_, s) => VehiculoDetalleScreen(
+                    vehiculoId: int.parse(s.pathParameters['id']!),
+                  ),
+                  routes: [
+                    GoRoute(
+                      path: 'editar',
+                      builder: (_, s) => VehiculoFormScreen(vehiculo: s.extra as Vehiculo?),
+                    ),
+                    GoRoute(path: 'mantenimientos', builder: (_, s) =>
+                      MantenimientosListScreen(vehiculoId: int.parse(s.pathParameters['id']!))),
+                    GoRoute(path: 'combustible', builder: (_, s) =>
+                      CombustibleListScreen(vehiculoId: int.parse(s.pathParameters['id']!))),
+                    GoRoute(path: 'gomas', builder: (_, s) =>
+                      GomasScreen(vehiculoId: int.parse(s.pathParameters['id']!))),
+                    GoRoute(path: 'gastos', builder: (_, s) =>
+                      GastosListScreen(vehiculoId: int.parse(s.pathParameters['id']!))),
+                    GoRoute(path: 'ingresos', builder: (_, s) =>
+                      IngresosListScreen(vehiculoId: int.parse(s.pathParameters['id']!))),
+                  ],
+                ),
+              ],
+            ),
+          ]),
+
+          // Tab 2 — Foro
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/foro',
+              builder: (_, __) => const ForoListScreen(),
+              routes: [
+                GoRoute(
+                  path: 'detalle/:id',
+                  builder: (_, s) => ForoDetalleScreen(
+                    temaId: int.parse(s.pathParameters['id']!),
+                  ),
+                ),
+                GoRoute(path: 'nuevo', builder: (_, __) => const ForoCrearScreen()),
+              ],
+            ),
+          ]),
+
+          // Tab 3 — Noticias
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: '/noticias',
+              builder: (_, __) => const NoticiasListScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, s) => NoticiaDetalleScreen(noticiaId: s.pathParameters['id']!),
+                ),
+              ],
+            ),
+          ]),
+
+          // Tab 4 — Catálogo
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/catalogo', builder: (_, __) => const CatalogoListScreen()),
+          ]),
+
+          // Tab 5 — Perfil
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/perfil', builder: (_, __) => const PerfilScreen()),
+          ]),
+        ],
+      ),
+
+      // ── Standalone routes (accessible from any screen) ───────────
+      GoRoute(
+        path: '/mantenimientos/vehiculo/:id',
+        builder: (_, s) => MantenimientosListScreen(
+          vehiculoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/mantenimientos/nuevo',
+        builder: (_, s) => MantenimientoFormScreen(vehiculoId: s.extra as int),
+      ),
+      GoRoute(
+        path: '/mantenimientos/:id',
+        builder: (_, s) => MantenimientoDetalleScreen(
+          mantenimientoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/combustible/vehiculo/:id',
+        builder: (_, s) => CombustibleListScreen(
+          vehiculoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/combustible/nuevo',
+        builder: (_, s) {
+          final extra = s.extra as Map<String, dynamic>?;
+          return CombustibleFormScreen(
+            vehiculoId: extra?['vehiculoId'] as int,
+            tipo: extra?['tipo'] as String? ?? 'combustible',
+          );
+        },
+      ),
+      GoRoute(
+        path: '/gomas/vehiculo/:id',
+        builder: (_, s) => GomasScreen(vehiculoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/gastos/vehiculo/:id',
+        builder: (_, s) => GastosListScreen(vehiculoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/gastos/nuevo',
+        builder: (_, s) => GastoFormScreen(vehiculoId: s.extra as int),
+      ),
+      GoRoute(
+        path: '/ingresos/vehiculo/:id',
+        builder: (_, s) => IngresosListScreen(vehiculoId: int.parse(s.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/ingresos/nuevo',
+        builder: (_, s) => IngresoFormScreen(vehiculoId: s.extra as int),
+      ),
+      GoRoute(
+        path: '/videos',
+        builder: (_, __) => const VideosListScreen(),
+        routes: [
+          GoRoute(
+            path: 'player',
+            builder: (_, s) => VideoPlayerScreen(video: s.extra as VideoItem),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+```
+
+## Passing data via `state.extra`
+
+Several routes receive objects through `GoRouterState.extra` instead of path or query parameters. This avoids re-fetching data that is already in memory.
+
+| Route | `extra` type | Usage |
+|-------|-------------|-------|
+| `/vehiculos/editar` | `Vehiculo?` | Pre-populate edit form fields |
+| `/vehiculos/:id/editar` | `Vehiculo?` | Same as above, nested route |
+| `/mantenimientos/nuevo` | `int` | `vehiculoId` for the new record |
+| `/combustible/nuevo` | `Map<String, dynamic>` | Keys: `vehiculoId` (int), `tipo` (String) |
+| `/gastos/nuevo` | `int` | `vehiculoId` |
+| `/ingresos/nuevo` | `int` | `vehiculoId` |
+| `/videos/player` | `VideoItem` | Full video object with `youtubeId` |
+
+```dart
+// Navigating to the video player — passing VideoItem via extra
+context.go('/videos/player', extra: videoItem);
+
+// Navigating to the fuel form with type pre-selected
+context.go('/combustible/nuevo', extra: {
+  'vehiculoId': vehicle.id,
+  'tipo': 'aceite',
+});
+```
+
+<Warning>
+  Objects passed via `state.extra` are not preserved across deep links or app restarts. If the user opens the app from an external link or the OS kills and relaunches it, `extra` will be `null`. Always null-check and fall back to fetching the data by ID.
+</Warning>
+
+## Programmatic navigation
+
+The router instance is accessed through the Riverpod provider. In widgets, use the `GoRouter` extension methods on `BuildContext`:
+
+```dart
+// Push a new screen onto the current branch stack
+context.push('/mantenimientos/17');
+
+// Replace the current location (no back entry)
+context.go('/');
+
+// Pop back to the previous screen
+context.pop();
+```
+
+<Tip>
+  Use `context.go` for top-level tab navigation and `context.push` when navigating deeper within a branch so the back button behaves correctly.
+</Tip>

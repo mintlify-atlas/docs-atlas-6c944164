@@ -1,0 +1,433 @@
+---
+title: 'Complete API endpoint reference'
+description: 'REST endpoints grouped by resource — auth, vehicles, maintenance, fuel, tires, expenses, forum, and public — with methods and auth requirements.'
+---
+
+All endpoints are relative to the base URL `https://taller-itla.ia3x.com/api`. Unless noted otherwise, `POST` requests send their payload as `datax=<json-string>` with `Content-Type: application/x-www-form-urlencoded`. Photo-upload endpoints use `multipart/form-data`. See [REST API overview](/reference/api-overview) for full encoding details.
+
+<Note>
+  Endpoints marked **Auth required** expect `Authorization: Bearer <token>` in the request header. The `AuthInterceptor` adds this header automatically for every request made through `dioClient`.
+</Note>
+
+## Auth
+
+No token is required for any endpoint in this group.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/auth/registro` | Register a new account using an ITLA enrollment ID |
+| `POST` | `/auth/activar` | Activate account and set password |
+| `POST` | `/auth/login` | Authenticate and receive token pair |
+| `POST` | `/auth/olvidar` | Request a password-reset token by email |
+| `POST` | `/auth/refresh` | Exchange a refresh token for a new access token |
+
+<AccordionGroup>
+  <Accordion title="POST /auth/registro">
+    Sends the student's enrollment ID (`matricula`) to the server. On success the server creates an inactive account and sends an activation token by email.
+
+    <ParamField body="matricula" type="string" required>
+      ITLA enrollment ID (e.g., `"20221861"`).
+    </ParamField>
+
+    ```bash
+    curl -X POST https://taller-itla.ia3x.com/api/auth/registro \
+      -H "Content-Type: application/x-www-form-urlencoded" \
+      --data-urlencode 'datax={"matricula":"20221861"}'
+    ```
+  </Accordion>
+
+  <Accordion title="POST /auth/activar">
+    Activates the account and sets the initial password. The `token` is the temporary value returned by `/auth/registro` (or sent via email).
+
+    <ParamField body="token" type="string" required>
+      Activation token received after registration.
+    </ParamField>
+    <ParamField body="contrasena" type="string" required>
+      New password (minimum 6 characters).
+    </ParamField>
+
+    On success, the response `data` object contains `token` and `refreshToken` that can be stored immediately.
+  </Accordion>
+
+  <Accordion title="POST /auth/login">
+    Authenticates a user and returns a token pair.
+
+    <ParamField body="matricula" type="string" required>
+      ITLA enrollment ID.
+    </ParamField>
+    <ParamField body="contrasena" type="string" required>
+      Account password.
+    </ParamField>
+
+    **Response `data`**
+
+    <ResponseField name="token" type="string">
+      Short-lived access token. Store under `AppConstants.tokenKey`.
+    </ResponseField>
+    <ResponseField name="refreshToken" type="string">
+      Long-lived refresh token. Store under `AppConstants.refreshTokenKey`.
+    </ResponseField>
+  </Accordion>
+
+  <Accordion title="POST /auth/olvidar">
+    Sends a temporary password to the email address associated with the enrollment ID.
+
+    <ParamField body="matricula" type="string" required>
+      ITLA enrollment ID.
+    </ParamField>
+  </Accordion>
+
+  <Accordion title="POST /auth/refresh">
+    Exchanges a valid refresh token for a new access token and refresh token pair. Called automatically by `AuthInterceptor` on 401 responses.
+
+    <ParamField body="refreshToken" type="string" required>
+      The stored refresh token.
+    </ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Profile
+
+**Auth required.** Endpoints for reading and updating the authenticated user's profile.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/perfil` | Get the authenticated user's profile |
+| `POST` | `/perfil/foto` | Upload a new profile photo |
+
+<AccordionGroup>
+  <Accordion title="GET /perfil">
+    Returns the authenticated user's profile data. No parameters required.
+
+    <ResponseField name="nombre" type="string">Full first name.</ResponseField>
+    <ResponseField name="apellido" type="string">Full last name.</ResponseField>
+    <ResponseField name="matricula" type="string">ITLA enrollment ID.</ResponseField>
+    <ResponseField name="correo" type="string">Institutional email.</ResponseField>
+    <ResponseField name="fotoUrl" type="string">Absolute proxy URL for the profile photo.</ResponseField>
+    <ResponseField name="grupo" type="string">Academic group.</ResponseField>
+    <ResponseField name="rol" type="string">User role (e.g., `"estudiante"`).</ResponseField>
+  </Accordion>
+
+  <Accordion title="POST /perfil/foto — multipart">
+    Uploads a new profile photo. Uses `multipart/form-data`.
+
+    <ParamField body="datax" type="string" required>
+      JSON string `"{}"` — no extra fields required.
+    </ParamField>
+    <ParamField body="foto" type="file" required>
+      Image file (JPEG or PNG). The server compresses it to ≤ 100 KB automatically.
+    </ParamField>
+
+    ```bash
+    curl -X POST https://taller-itla.ia3x.com/api/perfil/foto \
+      -H "Authorization: Bearer <token>" \
+      -F 'datax={}' \
+      -F 'foto=@/path/to/photo.jpg'
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Vehicles
+
+**Auth required.** Create, list, and update the authenticated user's registered vehicles.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/vehiculos` | List vehicles with optional filters and pagination |
+| `POST` | `/vehiculos` | Register a new vehicle |
+| `GET` | `/vehiculos/detalle` | Get full detail for one vehicle |
+| `POST` | `/vehiculos/editar` | Edit vehicle metadata |
+| `POST` | `/vehiculos/foto` | Upload or replace a vehicle's photo |
+
+<AccordionGroup>
+  <Accordion title="GET /vehiculos">
+    Returns a paginated list of the authenticated user's vehicles. All query parameters are optional.
+
+    <ParamField query="marca" type="string">Filter by make (case-insensitive partial match).</ParamField>
+    <ParamField query="modelo" type="string">Filter by model.</ParamField>
+    <ParamField query="page" type="integer">Page number (1-based). Defaults to `1`.</ParamField>
+    <ParamField query="limit" type="integer">Results per page. Defaults to `10`.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /vehiculos">
+    Registers a new vehicle. If a photo is provided, the request must use `multipart/form-data`; otherwise `application/x-www-form-urlencoded` is sufficient.
+
+    <ParamField body="placa" type="string" required>License plate (e.g., `"A123456"`).</ParamField>
+    <ParamField body="chasis" type="string" required>VIN / chassis number.</ParamField>
+    <ParamField body="marca" type="string" required>Make (e.g., `"Toyota"`).</ParamField>
+    <ParamField body="modelo" type="string" required>Model (e.g., `"Corolla"`).</ParamField>
+    <ParamField body="anio" type="integer" required>Model year.</ParamField>
+    <ParamField body="cantidadRuedas" type="integer" required>Wheel count — one of `2`, `4`, `6`, `8`, or `18`.</ParamField>
+    <ParamField body="foto" type="file">Optional vehicle photo (multipart only).</ParamField>
+  </Accordion>
+
+  <Accordion title="GET /vehiculos/detalle">
+    Returns full detail for a single vehicle including financial summary fields.
+
+    <ParamField query="id" type="integer" required>Vehicle ID.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /vehiculos/editar">
+    Partial update — include only the fields to change. `id` is mandatory.
+
+    <ParamField body="id" type="integer" required>Vehicle ID to update.</ParamField>
+    <ParamField body="placa" type="string">New plate value.</ParamField>
+    <ParamField body="chasis" type="string">New chassis value.</ParamField>
+    <ParamField body="marca" type="string">New make.</ParamField>
+    <ParamField body="modelo" type="string">New model.</ParamField>
+    <ParamField body="anio" type="integer">New model year.</ParamField>
+    <ParamField body="cantidadRuedas" type="integer">New wheel count.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /vehiculos/foto — multipart">
+    Uploads or replaces the photo for an existing vehicle.
+
+    <ParamField body="datax" type="string" required>JSON string containing `{"vehiculo_id": N}`.</ParamField>
+    <ParamField body="foto" type="file" required>Image file. Compressed server-side to ≤ 100 KB.</ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Maintenance
+
+**Auth required.** Log and retrieve maintenance records for a vehicle.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/mantenimientos` | List maintenance records for a vehicle |
+| `POST` | `/mantenimientos` | Create a new maintenance record |
+| `GET` | `/mantenimientos/detalle` | Get full detail for one maintenance record |
+| `POST` | `/mantenimientos/fotos` | Attach up to 5 photos to a maintenance record |
+
+<AccordionGroup>
+  <Accordion title="GET /mantenimientos">
+    <ParamField query="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+    <ParamField query="tipo" type="string">Filter by maintenance type (e.g., `"Cambio de aceite"`).</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /mantenimientos">
+    <ParamField body="vehiculo_id" type="integer" required>Vehicle to attach the record to.</ParamField>
+    <ParamField body="tipo" type="string" required>Maintenance type description.</ParamField>
+    <ParamField body="costo" type="number" required>Cost in RD$.</ParamField>
+    <ParamField body="piezas" type="string">Parts used (optional free text).</ParamField>
+    <ParamField body="fecha" type="string" required>Date in `YYYY-MM-DD` format.</ParamField>
+
+    The response `data` contains the new record's `id`, which is required for the photo-upload step.
+  </Accordion>
+
+  <Accordion title="GET /mantenimientos/detalle">
+    <ParamField query="id" type="integer" required>Maintenance record ID.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /mantenimientos/fotos — multipart">
+    Attaches between 1 and 5 photos to an existing maintenance record.
+
+    <ParamField body="datax" type="string" required>JSON string `{"mantenimiento_id": N}`.</ParamField>
+    <ParamField body="foto" type="file">First photo (field name `foto`).</ParamField>
+    <ParamField body="foto2…foto5" type="file">Additional photos in separate fields named `foto2`, `foto3`, `foto4`, `foto5`.</ParamField>
+
+    ```bash
+    curl -X POST https://taller-itla.ia3x.com/api/mantenimientos/fotos \
+      -H "Authorization: Bearer <token>" \
+      -F 'datax={"mantenimiento_id":17}' \
+      -F 'foto=@img1.jpg' \
+      -F 'foto2=@img2.jpg'
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Fuel
+
+**Auth required.** Track fuel and oil top-ups for a vehicle.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/combustibles` | List fuel/oil records for a vehicle |
+| `POST` | `/combustibles` | Log a new fuel or oil entry |
+
+<AccordionGroup>
+  <Accordion title="GET /combustibles">
+    <ParamField query="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+    <ParamField query="tipo" type="string">Filter by type — `"combustible"` or `"aceite"`.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /combustibles">
+    <ParamField body="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+    <ParamField body="tipo" type="string" required>`"combustible"` or `"aceite"`.</ParamField>
+    <ParamField body="cantidad" type="number" required>Volume filled.</ParamField>
+    <ParamField body="unidad" type="string" required>Unit — `"galones"` or `"litros"` for fuel; `"qt"` or `"litros"` for oil.</ParamField>
+    <ParamField body="monto" type="number" required>Amount paid in RD$.</ParamField>
+
+    ```json
+    {"vehiculo_id":42,"tipo":"combustible","cantidad":15.5,"unidad":"galones","monto":3800}
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Tires
+
+**Auth required.** Read tire states and log puncture events.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/gomas` | List all tires for a vehicle with their current state |
+| `POST` | `/gomas/actualizar` | Update the state of a single tire |
+| `POST` | `/gomas/pinchazos` | Log a puncture event for a tire |
+
+<Note>
+  Tire records are created automatically by the server when a vehicle is registered, based on `cantidadRuedas`. Use `GET /gomas` to retrieve the generated IDs before calling update or puncture endpoints.
+</Note>
+
+<AccordionGroup>
+  <Accordion title="GET /gomas">
+    <ParamField query="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+
+    Each item in `data` includes `id`, `posicion` (e.g., `"Delantera Izquierda"`), `eje`, `estado`, and a `pinchazos` array.
+  </Accordion>
+
+  <Accordion title="POST /gomas/actualizar">
+    <ParamField body="goma_id" type="integer" required>Tire ID.</ParamField>
+    <ParamField body="estado" type="string" required>New state — one of `"buena"`, `"regular"`, `"mala"`, or `"reemplazada"`.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /gomas/pinchazos">
+    <ParamField body="goma_id" type="integer" required>Tire ID.</ParamField>
+    <ParamField body="descripcion" type="string" required>Description of the incident (e.g., `"Clavo en la banda"`).</ParamField>
+    <ParamField body="fecha" type="string" required>Date in `YYYY-MM-DD` format.</ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Expenses and income
+
+**Auth required.** Categorized expense and income tracking per vehicle.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/gastos/categorias` | List all available expense categories |
+| `GET` | `/gastos` | List expenses for a vehicle |
+| `POST` | `/gastos` | Log a new expense |
+| `GET` | `/ingresos` | List income records for a vehicle |
+| `POST` | `/ingresos` | Log a new income entry |
+
+<AccordionGroup>
+  <Accordion title="GET /gastos/categorias">
+    Returns the full list of expense categories. Fetch once on screen load and populate the category dropdown. No parameters required.
+  </Accordion>
+
+  <Accordion title="GET /gastos">
+    <ParamField query="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /gastos">
+    <ParamField body="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+    <ParamField body="categoriaId" type="integer" required>Category ID from `/gastos/categorias`.</ParamField>
+    <ParamField body="monto" type="number" required>Amount in RD$.</ParamField>
+    <ParamField body="descripcion" type="string" required>Free-text description.</ParamField>
+  </Accordion>
+
+  <Accordion title="GET /ingresos">
+    <ParamField query="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /ingresos">
+    <ParamField body="vehiculo_id" type="integer" required>Vehicle ID.</ParamField>
+    <ParamField body="monto" type="number" required>Amount in RD$.</ParamField>
+    <ParamField body="concepto" type="string" required>Description of the income source.</ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Forum
+
+The forum has two access levels: public (unauthenticated) and authenticated.
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| `GET` | `/publico/foro` | No | List all public forum threads |
+| `GET` | `/publico/foro/detalle` | No | Get detail for a public thread |
+| `GET` | `/foro/temas` | Yes | List threads (authenticated view) |
+| `GET` | `/foro/detalle` | Yes | Get full thread with replies |
+| `POST` | `/foro/crear` | Yes | Create a new thread |
+| `POST` | `/foro/responder` | Yes | Post a reply to a thread |
+| `GET` | `/foro/mis-temas` | Yes | List threads created by the authenticated user |
+
+<AccordionGroup>
+  <Accordion title="GET /publico/foro and GET /publico/foro/detalle">
+    Public endpoints — no token needed. `ForoListScreen` calls `/publico/foro` when the user is unauthenticated and switches to `/foro/temas` after login.
+
+    <ParamField query="id" type="integer">Thread ID (required for `/publico/foro/detalle`).</ParamField>
+  </Accordion>
+
+  <Accordion title="GET /foro/detalle">
+    Returns the thread header plus all replies. Requires authentication.
+
+    <ParamField query="id" type="integer" required>Thread ID.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /foro/crear">
+    <ParamField body="vehiculo_id" type="integer" required>Vehicle linked to the thread.</ParamField>
+    <ParamField body="titulo" type="string" required>Thread title (max 255 chars).</ParamField>
+    <ParamField body="descripcion" type="string" required>Thread body text.</ParamField>
+  </Accordion>
+
+  <Accordion title="POST /foro/responder">
+    <ParamField body="tema_id" type="integer" required>Thread ID to reply to.</ParamField>
+    <ParamField body="contenido" type="string" required>Reply body text.</ParamField>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Public
+
+These endpoints require no authentication and are available to all users including unauthenticated ones.
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/noticias` | List all automotive news articles |
+| `GET` | `/noticias/detalle` | Get a single news article with HTML content |
+| `GET` | `/videos` | List all YouTube tutorial videos |
+| `GET` | `/catalogo` | Search the vehicle catalog with filters |
+| `GET` | `/catalogo/detalle` | Get full specifications for a catalog entry |
+| `GET` | `/publico/vehiculos` | Paginated list of all public vehicle entries |
+
+<AccordionGroup>
+  <Accordion title="GET /noticias/detalle">
+    <ParamField query="id" type="string" required>News article ID.</ParamField>
+
+    The `contenidoHtml` field contains a full HTML string. Render it with `WebViewWidget.loadHtmlString()`.
+  </Accordion>
+
+  <Accordion title="GET /catalogo">
+    All query parameters are optional. Omit to return the full catalog.
+
+    <ParamField query="marca" type="string">Make filter.</ParamField>
+    <ParamField query="modelo" type="string">Model filter.</ParamField>
+    <ParamField query="anio" type="integer">Model year filter.</ParamField>
+    <ParamField query="precioMin" type="number">Minimum price in RD$.</ParamField>
+    <ParamField query="precioMax" type="number">Maximum price in RD$.</ParamField>
+  </Accordion>
+
+  <Accordion title="GET /catalogo/detalle">
+    <ParamField query="id" type="integer" required>Catalog entry ID.</ParamField>
+
+    The response includes a `galeria` array of proxy image URLs and an `especificaciones` key-value map suitable for a specs table.
+  </Accordion>
+
+  <Accordion title="GET /publico/vehiculos">
+    <ParamField query="page" type="integer">Page number (1-based).</ParamField>
+    <ParamField query="limit" type="integer">Results per page.</ParamField>
+  </Accordion>
+</AccordionGroup>

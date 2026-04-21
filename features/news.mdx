@@ -1,0 +1,99 @@
+---
+title: 'Automotive news from the Dominican Republic'
+description: 'Browse the latest automotive news with cover images, summaries, and full HTML articles rendered in-app. No account needed to read any article.'
+---
+
+The news section surfaces the ten most recent articles from the Dominican automotive world. No login is required — open the app and start reading. Each article shows a cover image, title, short summary, and publication date. Tap any article to read the full content rendered inside the app.
+
+## Browsing the news feed
+
+When you open the **Noticias** tab the app fetches the latest ten articles automatically.
+
+```http
+GET /noticias
+```
+
+The list renders as a scrollable feed. Each card shows:
+
+- A full-width cover image
+- The article title (up to two lines)
+- The publication date
+- A short summary (up to three lines)
+
+<Note>
+The feed always returns the ten most recent articles. There is no pagination or infinite scroll — pull to refresh to check for newer content.
+</Note>
+
+## Reading a full article
+
+Tap any card to open the article detail screen.
+
+```http
+GET /noticias/detalle?id=15
+```
+
+The detail screen displays:
+
+- The full cover image at the top
+- The article title and publication date
+- The complete article body, rendered from HTML inside an in-app WebView
+
+The WebView handles rich HTML content including formatted paragraphs, inline images, and embedded links. If the article includes an external source link, it appears at the bottom of the content.
+
+<Tip>
+If an article cites an external source, the source name and link are shown at the end of the article so you can follow up directly.
+</Tip>
+
+## Data model reference
+
+<ResponseField name="id" type="string" required>
+  Unique identifier for the article.
+</ResponseField>
+
+<ResponseField name="titulo" type="string" required>
+  Article headline shown in the list and at the top of the detail screen.
+</ResponseField>
+
+<ResponseField name="resumen" type="string" required>
+  Short summary displayed in the news feed card. Plain text.
+</ResponseField>
+
+<ResponseField name="imagenUrl" type="string" required>
+  URL of the cover image. Loaded via the app's image proxy (`GET /imagen?file=<path>`).
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Publication date (ISO 8601 string).
+</ResponseField>
+
+<ResponseField name="contenido" type="string">
+  Full article body as an HTML string. Rendered inside a WebView in the detail screen. Present only in the detail response.
+</ResponseField>
+
+<ResponseField name="fuente" type="string">
+  Name of the original news source. May be `null`.
+</ResponseField>
+
+<ResponseField name="link" type="string">
+  URL of the original article on the source website. May be `null`.
+</ResponseField>
+
+## Example response
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": [
+    {
+      "id": "15",
+      "titulo": "Toyota presenta el nuevo Corolla Cross 2026 en Santo Domingo",
+      "resumen": "El fabricante japonés mostró su nuevo modelo crossover en el Salón del Automóvil celebrado esta semana.",
+      "imagenUrl": "/imagen?file=noticias/corolla_cross_2026.jpg",
+      "fecha": "2026-04-18T10:30:00Z",
+      "fuente": "MotorDom",
+      "link": "https://motordom.com.do/toyota-corolla-cross-2026"
+    }
+  ]
+}
+```

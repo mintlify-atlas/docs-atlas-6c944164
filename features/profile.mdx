@@ -1,0 +1,113 @@
+---
+title: "View and update your profile"
+description: "See your account information, update your profile photo from the camera or gallery, explore app and developer info, and sign out securely."
+---
+
+The Profile screen is your personal hub inside AutoZone ITLA. It shows your account details pulled from the server, lets you change your profile photo directly from your device, provides a link to the About screen with app and developer information, and includes a sign-out option. You must be signed in to access the Profile tab.
+
+## Accessing your profile
+
+Tap the **Profile** tab (person icon) in the bottom navigation bar. The app fetches your latest profile data from the server and displays it immediately.
+
+## What you see on the profile screen
+
+The screen is divided into two sections.
+
+**Header** — a red banner at the top (using the app's primary color) showing:
+
+- Your profile photo (or a placeholder person icon if none is set)
+- Your full name — first name (nombre) followed by last name (apellido)
+- Your email address (correo)
+
+**Details** — listed below the header:
+
+- **Matrícula** — your ITLA student ID
+- **Grupo** — your assigned group
+- **Rol** — your role in the system
+
+## Profile data model
+
+The following fields make up your profile as returned by `GET /perfil`.
+
+<ResponseField name="id" type="integer" required>
+  Unique numeric identifier for your account.
+</ResponseField>
+
+<ResponseField name="matricula" type="string">
+  Your ITLA student ID number (e.g., `2022-1861`).
+</ResponseField>
+
+<ResponseField name="nombre" type="string">
+  Your first name.
+</ResponseField>
+
+<ResponseField name="apellido" type="string">
+  Your last name.
+</ResponseField>
+
+<ResponseField name="correo" type="string">
+  Your email address associated with the account.
+</ResponseField>
+
+<ResponseField name="fotoUrl" type="string">
+  URL of your profile photo served through the API image proxy. Empty if no photo has been uploaded.
+</ResponseField>
+
+<ResponseField name="grupo" type="string">
+  The group you belong to within the system.
+</ResponseField>
+
+<ResponseField name="rol" type="string">
+  Your assigned role (e.g., student, administrator).
+</ResponseField>
+
+## Changing your profile photo
+
+<Steps>
+  <Step title="Tap your photo">
+    Tap anywhere on your profile photo in the blue header. A camera icon badge in the bottom-right corner of the photo indicates it is tappable.
+  </Step>
+  <Step title="Choose an image">
+    A gallery picker opens. Select an existing photo from your device gallery.
+  </Step>
+  <Step title="Confirm your selection">
+    After you pick or capture an image, the app uploads it to `POST /perfil/foto` using `multipart/form-data` with a `datax` field (empty JSON object `{}`) and the image under the `foto` field.
+  </Step>
+  <Step title="See the update">
+    The profile screen refreshes automatically and your new photo appears in the header.
+  </Step>
+</Steps>
+
+<Note>
+  Photos are automatically compressed to a maximum of 100 KB on the server. You can upload images up to 20 MB — the API handles all compression for you.
+</Note>
+
+## Additional settings on the profile screen
+
+Beyond your account details, the profile screen also includes:
+
+<CardGroup cols={2}>
+  <Card title="Dark mode" icon="moon">
+    Toggle between light and dark theme directly from the profile screen using the **Modo Oscuro** switch.
+  </Card>
+  <Card title="Language" icon="language">
+    Tap **Idioma** to switch the app language between Spanish (Español) and English.
+  </Card>
+</CardGroup>
+
+## About screen
+
+Tap **Acerca De** to open the About screen. It is organized into two tabs:
+
+- **Equipo** — shows the app name (`AutoZone ITLA`), version (`v1.0.0 — Práctica Final`), and the three development team members: Emmanuel Hidalgo Perez Ramirez (2023-1003), Mark Roberandy Abreu Gomez (2022-1861), and Victor Junior Maldonado Mejia (2022-0672) — each shown with their photo and ITLA matrícula.
+- **Mi Perfil** — displays your own profile card (name, matrícula, and email) pulled from the API when you are signed in.
+
+## Signing out
+
+Tap the **logout icon** (arrow pointing out of a rectangle) in the top-right corner of the profile screen's app bar.
+
+<Warning>
+  Signing out clears your session tokens from the device. You will need to re-enter your matrícula and password to access your account again.
+</Warning>
+
+After signing out, the app redirects you to the Login screen.

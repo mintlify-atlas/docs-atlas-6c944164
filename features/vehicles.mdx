@@ -1,0 +1,206 @@
+---
+title: 'Register and manage your vehicles'
+description: 'Add vehicles with plate, chassis, brand, and photos. View specs alongside a financial summary of maintenance, fuel, expenses, and income.'
+---
+
+The Vehicles module is your starting point for everything in AutoZone ITLA. Each vehicle you register becomes a hub where you track maintenance history, fuel fill-ups, tire condition, expenses, and income — all in one place. You need to be logged in to access this section.
+
+## Getting to your vehicles
+
+Open the app and tap the **Vehículos** tab (car icon) in the bottom navigation bar. The list screen shows all vehicles registered under your account, with a photo thumbnail, plate number, and year for quick identification. Use the **Marca** and **Modelo** search fields at the top to filter the list as it grows.
+
+## Registering a vehicle
+
+Tap the **+** icon in the top-right corner to open the registration form.
+
+<Steps>
+  <Step title="Add a photo (optional)">
+    Tap the photo area at the top of the form to pick an image from your gallery or take one with the camera. If you skip this step you can always add or change the photo later.
+  </Step>
+  <Step title="Fill in the vehicle details">
+    Complete the required fields:
+
+    - **Placa** — license plate (e.g. `A123456`)
+    - **Chasis** — chassis / VIN number (e.g. `1HGCM82633A004352`)
+    - **Marca** — brand (e.g. `Toyota`)
+    - **Modelo** — model (e.g. `Corolla`)
+    - **Año** — model year (e.g. `2019`)
+    - **Cantidad de ruedas** — wheel count; choose 2, 4, 6, 8, or 18 from the dropdown
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar Vehículo**. If a photo was selected, it is sent together with the form data using multipart/form-data. All other fields are sent as a form-encoded `datax` payload.
+  </Step>
+</Steps>
+
+<Note>
+  All POST requests in AutoZone ITLA wrap the JSON body inside a `datax` field sent as `application/x-www-form-urlencoded`. Photo uploads are the only exception — they use `multipart/form-data` with `datax` as a field alongside the file.
+</Note>
+
+## Vehicle detail screen
+
+Tap any vehicle card to open its detail screen. The screen is divided into three sections.
+
+**Specs card** — plate, chassis, model year, and wheel count at a glance.
+
+**Financial summary** — a live overview of every cost and income entry linked to this vehicle:
+
+| Row | What it includes |
+|-----|-----------------|
+| Mantenimientos | Sum of all maintenance record costs |
+| Combustible | Sum of all fuel and oil entry amounts |
+| Gastos | Sum of all categorized expenses |
+| Ingresos | Sum of all income entries |
+| **Balance** | Ingresos minus (Mantenimientos + Combustible + Gastos) |
+
+The balance is shown in green when positive and red when negative.
+
+**Module grid** — tap any button to navigate directly to Mantenimientos, Combustible, Gomas, Gastos, Ingresos, or Foro for this vehicle.
+
+## Editing a vehicle
+
+From the detail screen, tap the pencil icon in the app bar to open the edit form. The form is pre-populated with the current values. Change any field and tap **Guardar Cambios**.
+
+To change the photo separately, tap the photo area at the top of the edit form and pick a new image. The app sends the photo update to a dedicated endpoint so you are never forced to re-upload every time you edit a text field.
+
+<Tip>
+  You can update just the photo without touching any other field, or update the text fields without changing the photo — the app handles each independently.
+</Tip>
+
+## API reference
+
+### List vehicles
+
+```http
+GET /vehiculos
+```
+
+<ParamField path="query.marca" type="string">
+  Filter by brand name (partial match).
+</ParamField>
+
+<ParamField path="query.modelo" type="string">
+  Filter by model name (partial match).
+</ParamField>
+
+<ParamField path="query.page" type="number" default="1">
+  Page number for pagination.
+</ParamField>
+
+<ParamField path="query.limit" type="number" default="10">
+  Number of results per page.
+</ParamField>
+
+### Create a vehicle
+
+```http
+POST /vehiculos
+Content-Type: multipart/form-data   (when photo is included)
+Content-Type: application/x-www-form-urlencoded   (without photo)
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the vehicle fields below.
+</ParamField>
+
+<ParamField path="body.foto" type="file">
+  Vehicle photo (optional). Included as a multipart file field. The server automatically compresses images to a maximum of 100 KB — you can send files up to 20 MB.
+</ParamField>
+
+```json datax example
+{
+  "placa": "A123456",
+  "chasis": "1HGCM82633A004352",
+  "marca": "Toyota",
+  "modelo": "Corolla",
+  "anio": 2019,
+  "cantidadRuedas": 4
+}
+```
+
+### Get vehicle detail
+
+```http
+GET /vehiculos/detalle?id={vehiculo_id}
+```
+
+Returns full specs plus the financial summary totals.
+
+### Edit vehicle data
+
+```http
+POST /vehiculos/editar
+Content-Type: application/x-www-form-urlencoded
+```
+
+```json datax example
+{
+  "id": 42,
+  "marca": "Toyota",
+  "modelo": "Corolla",
+  "anio": 2020,
+  "placa": "A123456",
+  "chasis": "1HGCM82633A004352",
+  "cantidadRuedas": 4
+}
+```
+
+All fields except `id` are optional — include only the ones you want to change.
+
+### Update vehicle photo
+
+```http
+POST /vehiculos/foto
+Content-Type: multipart/form-data
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON string: `{"vehiculo_id": 42}`
+</ParamField>
+
+<ParamField path="body.foto" type="file" required>
+  New vehicle photo. Up to 20 MB; compressed to 100 KB on the server.
+</ParamField>
+
+## Vehicle model fields
+
+Every vehicle response object contains the following fields:
+
+<ResponseField name="id" type="number" required>
+  Unique vehicle identifier assigned by the server.
+</ResponseField>
+
+<ResponseField name="marca" type="string" required>
+  Vehicle brand (e.g. `Toyota`).
+</ResponseField>
+
+<ResponseField name="modelo" type="string" required>
+  Vehicle model (e.g. `Corolla`).
+</ResponseField>
+
+<ResponseField name="anio" type="number" required>
+  Four-digit model year.
+</ResponseField>
+
+<ResponseField name="placa" type="string" required>
+  License plate number.
+</ResponseField>
+
+<ResponseField name="chasis" type="string" required>
+  Chassis / VIN number.
+</ResponseField>
+
+<ResponseField name="cantidadRuedas" type="number">
+  Total wheel count. One of: `2`, `4`, `6`, `8`, `18`.
+</ResponseField>
+
+<ResponseField name="foto" type="string">
+  Proxied URL for the vehicle photo, via `/imagen?file=<path>`. `null` if no photo has been uploaded.
+</ResponseField>
+
+<ResponseField name="usuarioId" type="number">
+  ID of the user who registered the vehicle.
+</ResponseField>
+
+<ResponseField name="fechaRegistro" type="string">
+  ISO 8601 date string of when the vehicle was registered.
+</ResponseField>

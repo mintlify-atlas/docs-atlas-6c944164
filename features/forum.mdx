@@ -1,0 +1,176 @@
+---
+title: 'Community forum for automotive discussions'
+description: 'Browse, create, and reply to forum topics linked to your vehicles. Anyone can read topics without an account — log in to participate.'
+---
+
+The community forum lets you explore automotive discussions started by other AutoZone ITLA users. Every topic is tied to a real vehicle, so you get context alongside the conversation. Reading is always open to the public — no account required. To start a new topic or post a reply, you need to be logged in.
+
+## Browsing the forum
+
+The forum list shows all open topics. Each row displays the author's avatar, the topic title, the author's name, the associated vehicle, and the total reply count. Tap any row to open the full topic.
+
+<Tabs>
+  <Tab title="Not logged in">
+    The app fetches topics from the public endpoint. You can read every topic and all its replies without an account.
+
+    ```http
+    GET /publico/foro
+    ```
+
+    To read a specific topic with all replies:
+
+    ```http
+    GET /publico/foro/detalle?id=42
+    ```
+  </Tab>
+  <Tab title="Logged in">
+    When you are authenticated the app switches to the authenticated endpoints, which return the same data plus your own activity context.
+
+    ```http
+    GET /foro/temas
+    GET /foro/detalle?id=42
+    ```
+
+    The app bar also gains two extra actions: **New topic** and **My topics**.
+  </Tab>
+</Tabs>
+
+## Topic detail
+
+Tapping a topic opens the detail screen. The top card shows:
+
+- Author avatar and name
+- Post date
+- Topic title and description
+- A vehicle photo (if the author attached one) and the vehicle name as a chip
+
+Below the original post, every reply appears in chronological order with the commenter's avatar, name, content, and date.
+
+## Creating a topic
+
+<Warning>
+Your vehicle must have a photo uploaded before you can create a forum topic. Topics without a vehicle photo cannot be submitted.
+</Warning>
+
+<Steps>
+  <Step title="Open the new topic screen">
+    Tap the **+** icon in the forum app bar. You must be logged in to see this button.
+  </Step>
+  <Step title="Select your vehicle">
+    Choose one of your registered vehicles from the list. Only vehicles that already have a photo are selectable.
+  </Step>
+  <Step title="Fill in the topic details">
+    Enter a **title** (short summary) and a **description** (the full question or discussion prompt).
+  </Step>
+  <Step title="Submit">
+    Tap **Publish**. The app sends the following request:
+
+    ```http
+    POST /foro/crear
+    Content-Type: application/x-www-form-urlencoded
+
+    datax={"vehiculo_id": 7, "titulo": "Best oil for a 2015 Corolla?", "descripcion": "Looking for recommendations on synthetic vs conventional oil."}
+    ```
+  </Step>
+</Steps>
+
+## Replying to a topic
+
+<Steps>
+  <Step title="Open the topic">
+    Tap any topic from the forum list to view its detail screen.
+  </Step>
+  <Step title="Open the reply field">
+    Tap the floating reply button at the bottom right of the screen. A sheet slides up with a multiline text field.
+  </Step>
+  <Step title="Write and submit your reply">
+    Type your response and tap **Publish**. The app sends:
+
+    ```http
+    POST /foro/responder
+    Content-Type: application/x-www-form-urlencoded
+
+    datax={"tema_id": 42, "contenido": "I recommend Castrol Edge 5W-30 full synthetic."}
+    ```
+
+    The topic refreshes automatically to show your new reply at the bottom.
+  </Step>
+</Steps>
+
+## My topics
+
+When you are logged in, tap the list icon in the forum app bar to open **My Topics**. This view filters the forum to show only the topics you created, along with a summary of recent reply activity.
+
+```http
+GET /foro/mis-temas
+```
+
+<Tip>
+Check My Topics regularly to see if anyone replied to a discussion you started.
+</Tip>
+
+## Data model reference
+
+### ForoTema
+
+<ResponseField name="id" type="integer" required>
+  Unique identifier for the topic.
+</ResponseField>
+
+<ResponseField name="titulo" type="string" required>
+  Short title summarizing the discussion.
+</ResponseField>
+
+<ResponseField name="descripcion" type="string" required>
+  Full body text of the original post.
+</ResponseField>
+
+<ResponseField name="autor" type="string" required>
+  Display name of the user who created the topic.
+</ResponseField>
+
+<ResponseField name="vehiculo" type="string" required>
+  Brand and model label of the associated vehicle.
+</ResponseField>
+
+<ResponseField name="vehiculoFoto" type="string">
+  URL of the vehicle photo. May be `null` if the vehicle has no photo (topics without a photo cannot be created, so this is present on all published topics).
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Creation date of the topic (ISO 8601 string).
+</ResponseField>
+
+<ResponseField name="totalRespuestas" type="integer" required>
+  Total number of replies. Defaults to `0`.
+</ResponseField>
+
+<ResponseField name="respuestas" type="ForoRespuesta[]" required>
+  Array of reply objects. Present in the detail response; empty array in the list response.
+</ResponseField>
+
+<ResponseField name="ultimaRespuesta" type="string">
+  Date of the most recent reply, or `null` if there are no replies.
+</ResponseField>
+
+### ForoRespuesta
+
+<ResponseField name="id" type="integer" required>
+  Unique identifier for the reply.
+</ResponseField>
+
+<ResponseField name="autor" type="string" required>
+  Display name of the replying user.
+</ResponseField>
+
+<ResponseField name="autorFotoUrl" type="string">
+  URL of the replying user's profile photo. May be `null`.
+</ResponseField>
+
+<ResponseField name="contenido" type="string" required>
+  Text content of the reply.
+</ResponseField>
+
+<ResponseField name="fecha" type="string" required>
+  Date the reply was posted (ISO 8601 string).
+</ResponseField>

@@ -1,80 +1,243 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: "Get started with AutoZone ITLA"
+description: "Register your ITLA student account, activate it with a password, log in to get your auth token, and add your first vehicle — all in under five minutes."
 ---
 
-## Get started in three steps
-
-Get your documentation site running locally and make your first customization.
-
-### Step 1: Set up your local environment
-
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
-
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
-
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
-
-<CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
-</CardGroup>
+This guide walks you through the complete onboarding flow for AutoZone ITLA: creating your account with your ITLA matrícula, activating it with a password, logging in to receive your authentication token, and registering your first vehicle. Each step includes a real API request you can run immediately.
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  All POST requests send JSON inside a `datax` field as URL-encoded form data. The `Content-Type` must be `application/x-www-form-urlencoded`. File uploads use `multipart/form-data` with a `datax` field plus the file field.
 </Note>
+
+<Steps>
+
+  <Step title="Register your account">
+    Send your ITLA student ID (matrícula) to create an account. The API returns a temporary token you'll use in the next step to set your password.
+
+    <CodeGroup>
+
+    ```bash cURL
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/auth/registro \
+      --header 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode 'datax={"matricula":"20221861"}'
+    ```
+
+    ```http HTTP
+    POST /auth/registro HTTP/1.1
+    Host: taller-itla.ia3x.com
+    Content-Type: application/x-www-form-urlencoded
+
+    datax={"matricula":"20221861"}
+    ```
+
+    </CodeGroup>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Registro exitoso",
+      "data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      }
+    }
+    ```
+
+    Save the `data.token` value — this is your temporary activation token for step 2.
+
+    <Warning>
+      The activation token expires. Complete step 2 before it does, or repeat registration to receive a new token.
+    </Warning>
+  </Step>
+
+  <Step title="Activate your account">
+    Submit the temporary token alongside your chosen password (minimum 6 characters) to activate your account. On success you receive your permanent `token` and `refreshToken`.
+
+    <CodeGroup>
+
+    ```bash cURL
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/auth/activar \
+      --header 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode 'datax={"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","contrasena":"miClave123"}'
+    ```
+
+    ```http HTTP
+    POST /auth/activar HTTP/1.1
+    Host: taller-itla.ia3x.com
+    Content-Type: application/x-www-form-urlencoded
+
+    datax={"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...","contrasena":"miClave123"}
+    ```
+
+    </CodeGroup>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Cuenta activada exitosamente",
+      "data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      }
+    }
+    ```
+
+    The app stores both tokens in secure storage. The `refreshToken` is used automatically to renew the `token` when it expires — you never need to log in again unless you explicitly sign out.
+
+    <Tip>
+      Your password must be at least 6 characters. The app enforces this on the activation screen before sending the request.
+    </Tip>
+  </Step>
+
+  <Step title="Log in">
+    After your account is active, use your matrícula and password to authenticate. This is the main login flow for returning sessions.
+
+    <CodeGroup>
+
+    ```bash cURL
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/auth/login \
+      --header 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode 'datax={"matricula":"20221861","contrasena":"miClave123"}'
+    ```
+
+    ```http HTTP
+    POST /auth/login HTTP/1.1
+    Host: taller-itla.ia3x.com
+    Content-Type: application/x-www-form-urlencoded
+
+    datax={"matricula":"20221861","contrasena":"miClave123"}
+    ```
+
+    </CodeGroup>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Login exitoso",
+      "data": {
+        "id": 42,
+        "nombre": "Mark",
+        "apellido": "Abreu",
+        "correo": "20221861@itla.edu.do",
+        "fotoUrl": "https://taller-itla.ia3x.com/api/imagen?file=perfil/42.jpg",
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      }
+    }
+    ```
+
+    All subsequent authenticated requests include the token in the `Authorization` header:
+
+    ```
+    Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+    ```
+  </Step>
+
+  <Step title="Add your first vehicle">
+    With your token in hand, register a vehicle. The only required fields are plate, chassis, make, model, year, and wheel count. Adding a photo is optional for creation — you can upload one separately at any time.
+
+    <CodeGroup>
+
+    ```bash cURL (no photo)
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/vehiculos \
+      --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' \
+      --header 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode 'datax={"placa":"A123456","chasis":"1HGCM82633A004352","marca":"Toyota","modelo":"Corolla","anio":2020,"cantidadRuedas":4}'
+    ```
+
+    ```bash cURL (with photo)
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/vehiculos \
+      --header 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...' \
+      --form 'datax={"placa":"A123456","chasis":"1HGCM82633A004352","marca":"Toyota","modelo":"Corolla","anio":2020,"cantidadRuedas":4}' \
+      --form 'foto=@/path/to/car.jpg'
+    ```
+
+    </CodeGroup>
+
+    **Response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Vehículo registrado exitosamente",
+      "data": {
+        "id": 7,
+        "placa": "A123456",
+        "chasis": "1HGCM82633A004352",
+        "marca": "Toyota",
+        "modelo": "Corolla",
+        "anio": 2020,
+        "cantidadRuedas": 4,
+        "fotoUrl": null
+      }
+    }
+    ```
+
+    Save the `data.id` — you'll use it as `vehiculo_id` when logging maintenance, fuel, tires, and expenses for this vehicle.
+
+    <Note>
+      When you register a vehicle, the API automatically creates tire entries for it based on `cantidadRuedas`. You can check their initial state at `GET /gomas?vehiculo_id=7`.
+    </Note>
+  </Step>
+
+  <Step title="Navigate the app">
+    Once logged in, the bottom navigation bar gives you access to every section of the app:
+
+    | Tab | What you'll find |
+    |-----|-----------------|
+    | **Home** | Image carousel, motivational tips, and quick-access shortcuts to all sections |
+    | **Vehicles** | Your registered vehicles with a search bar and infinite-scroll list |
+    | **Forum** | Community threads — tap any topic to read; tap the compose icon to start a new one |
+    | **News** | Latest Dominican automotive news, tap an article for the full content |
+    | **Profile** | Your account info, profile photo, and the sign-out button |
+
+    From the **Vehicles** tab, tap any vehicle to open its detail screen. From there you can navigate to:
+
+    - **Maintenance** — log and review service history
+    - **Fuel & oil** — track fill-ups and oil changes by tab
+    - **Tires** — see each tire's current state on a visual diagram
+    - **Expenses** — categorized costs per vehicle
+    - **Income** — earnings and revenue linked to the vehicle
+
+    <Tip>
+      Videos and catalog are accessible from the **Home** screen quick-access grid. They don't require a login.
+    </Tip>
+  </Step>
+
+</Steps>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="My registration request returns an error">
+    Confirm your matrícula is a valid ITLA student ID number. The API validates the format before creating an account. If the matrícula is already registered, the API returns an error message in `data.message`.
+  </Accordion>
+  <Accordion title="My activation token was rejected">
+    Activation tokens expire. If the token was rejected, repeat the registration step (`POST /auth/registro`) to receive a new one, then activate immediately.
+  </Accordion>
+  <Accordion title="I get 401 Unauthorized on protected endpoints">
+    Your `token` has expired. The app refreshes it automatically using `POST /auth/refresh` with your `refreshToken`. If both are missing or invalid, sign in again via `POST /auth/login`.
+  </Accordion>
+  <Accordion title="I forgot my password">
+    Send your matrícula to `POST /auth/olvidar`:
+
+    ```bash
+    curl --request POST \
+      --url https://taller-itla.ia3x.com/api/auth/olvidar \
+      --header 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode 'datax={"matricula":"20221861"}'
+    ```
+
+    The API sends a temporary password to your ITLA email. Use it to log in, then update your password.
+  </Accordion>
+</AccordionGroup>

@@ -1,0 +1,144 @@
+---
+title: "Create an account and activate it"
+description: "Register with your ITLA matrícula (student ID), receive a temporary activation token by email, set a password, and get your JWT access tokens."
+---
+
+Creating an account in AutoZone ITLA is a two-step process. First you submit your ITLA student ID (matrícula) to request a registration — the API emails you a temporary activation token. Then you submit that token together with a new password to activate your account and receive the JWT access tokens you need for all protected features.
+
+<Note>
+  All POST requests use `application/x-www-form-urlencoded` encoding. Your JSON payload goes inside a single field called `datax` as a serialized string — for example: `datax={"matricula":"20221861"}`.
+</Note>
+
+## Registration flow
+
+<Steps>
+  <Step title="Submit your matrícula">
+    Open the app and tap **¿No tienes cuenta? Regístrate** on the login screen. Enter your ITLA matrícula and tap **Registrarme**.
+
+    The app sends a `POST` request to `/auth/registro`. If your matrícula is valid, the API sends an activation token to your ITLA email address.
+
+    **Endpoint**
+
+    ```
+    POST https://taller-itla.ia3x.com/api/auth/registro
+    Content-Type: application/x-www-form-urlencoded
+    ```
+
+    **Request field**
+
+    | Field   | Type   | Required | Description                      |
+    | ------- | ------ | -------- | -------------------------------- |
+    | `datax` | string | Yes      | JSON-encoded registration object |
+
+    **`datax` payload**
+
+    ```json
+    {
+      "matricula": "20221861"
+    }
+    ```
+
+    **curl example**
+
+    ```bash
+    curl -X POST https://taller-itla.ia3x.com/api/auth/registro \
+      --data-urlencode 'datax={"matricula":"20221861"}'
+    ```
+
+    **Success response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Registro exitoso. Revisa tu correo para el token.",
+      "data": {}
+    }
+    ```
+
+    After a successful registration the app navigates automatically to the activation screen.
+  </Step>
+
+  <Step title="Activate your account">
+    On the **Activar Cuenta** screen, enter the activation token you received by email and choose a password. Tap **Activar Cuenta**.
+
+    The app sends a `POST` request to `/auth/activar`. On success you receive a permanent JWT access token and a refresh token, and the app logs you in directly.
+
+    **Endpoint**
+
+    ```
+    POST https://taller-itla.ia3x.com/api/auth/activar
+    Content-Type: application/x-www-form-urlencoded
+    ```
+
+    **`datax` payload**
+
+    ```json
+    {
+      "token": "<activation_token_from_email>",
+      "contrasena": "mypassword"
+    }
+    ```
+
+    | Field       | Type   | Required | Description                                   |
+    | ----------- | ------ | -------- | --------------------------------------------- |
+    | `token`     | string | Yes      | Temporary activation token received by email  |
+    | `contrasena`| string | Yes      | Your new password — minimum 6 characters      |
+
+    **curl example**
+
+    ```bash
+    curl -X POST https://taller-itla.ia3x.com/api/auth/activar \
+      --data-urlencode 'datax={"token":"abc123xyz","contrasena":"mypassword"}'
+    ```
+
+    **Success response**
+
+    ```json
+    {
+      "success": true,
+      "message": "Cuenta activada exitosamente. Ya puedes iniciar sesión.",
+      "data": {
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+        "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."
+      }
+    }
+    ```
+  </Step>
+</Steps>
+
+## What you get after activation
+
+After a successful activation the API returns two tokens inside `data`:
+
+<ResponseField name="token" type="string" required>
+  JWT access token. Include this in the `Authorization` header as `Bearer <token>` for every protected request.
+</ResponseField>
+
+<ResponseField name="refreshToken" type="string" required>
+  Long-lived refresh token. The app uses this automatically to obtain a new access token when the current one expires. See [Sign in and manage your session](/auth/login) for details on the refresh flow.
+</ResponseField>
+
+The app stores both tokens securely. You will not need to handle them manually — once activated, you are signed in and can use all protected features immediately.
+
+## Password requirements
+
+<CardGroup cols={2}>
+  <Card title="Minimum length" icon="lock">
+    Your password must be at least **6 characters** long.
+  </Card>
+  <Card title="Confirmation" icon="check">
+    The app asks you to enter your password twice. Both fields must match before you can submit.
+  </Card>
+</CardGroup>
+
+## Returning to activation later
+
+If you already registered but have not yet activated your account, tap **Activar cuenta con Token** on the login screen. This takes you directly to the **Activar Cuenta** screen where you can enter the token from your email and set your password.
+
+<Warning>
+  The activation token is single-use. If you have lost it or it has expired, you will need to restart the registration process with your matrícula.
+</Warning>
+
+## What happens next
+
+Once your account is active you can sign in at any time using your matrícula and password. See [Sign in and manage your session](/auth/login) for the full login flow, token refresh behavior, and how to recover a forgotten password.

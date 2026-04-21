@@ -1,0 +1,247 @@
+---
+title: 'State management with Riverpod'
+description: 'How the app uses flutter_riverpod with AsyncNotifier, FutureProvider, and AsyncValue<T> to unify loading, data, and error states across every feature.'
+---
+
+AutoZone ITLA uses `flutter_riverpod` with the `riverpod_generator` code-generation package throughout. Every async state — whether a list of vehicles, the current user, or a news feed — is represented as `AsyncValue<T>`. This single type carries loading, data, and error in one place, so widgets never need to maintain their own loading flags or error variables.
+
+## AsyncValue everywhere
+
+`AsyncValue<T>` is Riverpod's discriminated union for asynchronous state. It has three states:
+
+| State | Meaning |
+|-------|---------|
+| `AsyncLoading()` | Request in progress |
+| `AsyncData(value)` | Request succeeded; `value` is the result |
+| `AsyncError(error, stackTrace)` | Request failed |
+
+Widgets consume it with `.when`:
+
+```dart
+ref.watch(vehiculosNotifierProvider).when(
+  loading: () => const LoadingShimmer(),
+  error: (e, _) => ErrorView(message: e.toString()),
+  data: (vehiculos) => VehiculosListView(vehiculos: vehiculos),
+);
+```
+
+This pattern is the same across every screen in the app. `LoadingShimmer`, `ErrorView`, and the data widget swap in depending on which state is active.
+
+## Provider types
+
+The app uses three provider patterns depending on how the data is used.
+
+<CardGroup cols={3}>
+  <Card title="AsyncNotifier" icon="arrows-rotate">
+    For mutable lists with CRUD operations. Used by `vehiculos`, `mantenimientos`, `combustible`, `gomas`, `gastos`, and `foro`.
+  </Card>
+  <Card title="FutureProvider" icon="clock">
+    For read-only, one-time fetches. Used by `noticias`, `videos`, and `catalogo` where no mutation is needed.
+  </Card>
+  <Card title="StateNotifier" icon="user">
+    For auth state. `AuthStateNotifier` holds `AsyncValue<User?>` — `null` means unauthenticated, a `User` instance means logged in.
+  </Card>
+</CardGroup>
+
+## Code generation
+
+All providers are annotated with `@riverpod` and processed by `riverpod_generator`. This generates the `_$XxxNotifier` base class and the `xxxNotifierProvider` variable. You never write these by hand.
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+The generated file is the `part` file next to the provider:
+
+```dart
+part 'vehiculos_provider.g.dart'; // generated — do not edit
+```
+
+## The standard AsyncNotifier pattern
+
+Every mutable feature follows the same structure. Here is the `VehiculosNotifier` from the app spec:
+
+```dart vehiculos_provider.dart
+part 'vehiculos_provider.g.dart';
+
+@riverpod
+class VehiculosNotifier extends _$VehiculosNotifier {
+  @override
+  FutureOr<List<Vehiculo>> build() => _fetch();
+
+  Future<List<Vehiculo>> _fetch({String? marca, String? modelo}) async {
+    final repo = ref.read(vehiculosRepositoryProvider);
+    return repo.listar(marca: marca, modelo: modelo);
+  }
+
+  Future<void> refresh() async {
+    state = const AsyncLoading();
+    state = await AsyncValue.guard(_fetch);
+  }
+
+  Future<void> crear(VehiculoForm form, XFile? foto) async {
+    await ref.read(vehiculosRepositoryProvider).crear(form, foto);
+    await refresh();
+  }
+}
+```
+
+<Note>
+  `AsyncValue.guard` wraps a `Future` and returns `AsyncData` on success or `AsyncError` on any thrown exception. It is the preferred way to assign async results to `state` because it captures the stack trace automatically.
+</Note>
+
+The pattern has four parts:
+
+<Steps>
+  <Step title="build() — initial load">
+    Called once when the provider is first read. Returns `FutureOr<T>`, so it works for both synchronous and asynchronous initial values. Riverpod automatically wraps the result in `AsyncData` or `AsyncError`.
+  </Step>
+  <Step title="refresh() — manual reload">
+    Sets `state = const AsyncLoading()` immediately (so the UI shows the shimmer), then uses `AsyncValue.guard` to run the fetch and assign the result. Calling `refresh()` after a successful mutation keeps the list in sync with the server.
+  </Step>
+  <Step title="crear / editar / eliminar — mutations">
+    Mutation methods call the repository directly, then call `refresh()` to reload the list. They do not manipulate `state` manually before the refresh because `refresh()` handles the loading transition.
+  </Step>
+  <Step title="ref.read for repositories">
+    Repositories are read with `ref.read` (not `ref.watch`) inside notifier methods. `ref.read` does not subscribe the provider to changes; it fetches the current value once. This avoids unintended re-builds inside mutations.
+  </Step>
+</Steps>
+
+## Auth state
+
+`AuthStateNotifier` in `features/auth/presentation/providers/auth_provider.dart` holds `AsyncValue<User?>`. A `null` data value means the user is unauthenticated; a `User` instance means they are logged in.
+
+```dart auth_provider.dart
+@riverpod
+class AuthStateNotifier extends _$AuthStateNotifier {
+  @override
+  FutureOr<User?> build() async {
+    final repository = ref.read(authRepositoryProvider);
+    return repository.getCurrentUser();
+  }
+
+  Future<void> login(String matricula, String contrasena) async {
+    state = const AsyncValue.loading();
+    try {
+      final repository = ref.read(authRepositoryProvider);
+      final response = await repository.login(matricula, contrasena);
+
+      if (response.success && response.data != null) {
+        state = AsyncValue.data(response.data!.user);
+      } else {
+        state = AsyncValue.error(
+            response.message ?? 'Error desconocido', StackTrace.current);
+      }
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
+  }
+
+  Future<void> logout() async {
+    state = const AsyncValue.loading();
+    await ref.read(authRepositoryProvider).logout();
+    state = const AsyncValue.data(null);
+  }
+}
+```
+
+`build()` calls `getCurrentUser()` on the auth repository, which reads the stored token from `flutter_secure_storage` and returns `null` if no token is present. The router guard watches this provider to decide whether to redirect to `/auth/login`.
+
+<Warning>
+  `AuthInterceptor` also reads `authStateNotifierProvider.notifier` directly to call `logout()` when a token refresh fails. This means the provider must remain alive for the duration of the app session. Do not use `autoDispose` on `authStateNotifierProvider`.
+</Warning>
+
+## Provider hierarchy
+
+```
+authStateNotifierProvider (AsyncValue<User?>)
+  ├── null   → router redirects to /auth/login
+  └── User   → router allows access to protected routes
+
+vehiculosNotifierProvider (AsyncValue<List<Vehiculo>>)
+  └── reads vehiculosRepositoryProvider
+        └── reads dioClientProvider
+
+mantenimientosNotifierProvider(vehiculoId) (AsyncValue<List<Mantenimiento>>)
+combustibleNotifierProvider(vehiculoId)
+gomasNotifierProvider(vehiculoId)
+gastosNotifierProvider(vehiculoId)
+
+noticiasProvider    (FutureProvider — read-only)
+videosProvider      (FutureProvider — read-only)
+catalogoProvider    (FutureProvider.family — filtered)
+```
+
+Sub-feature providers such as `mantenimientosNotifierProvider` take a `vehiculoId` parameter using `.family`. This scopes the state to a specific vehicle so navigating between vehicle detail screens does not mix data.
+
+## Error handling in repositories
+
+Repositories use a `safeCall` pattern (from the app spec) to convert `DioException` into typed `AppException` before it reaches the provider:
+
+```dart
+Future<T> safeCall<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on DioException catch (e) {
+    final msg = e.response?.data?['message'] ?? 'Error de conexión';
+    throw AppException(msg);
+  }
+}
+```
+
+`ApiException.fromDioError` in `core/api/api_exceptions.dart` handles the four Dio error types:
+
+```dart api_exceptions.dart
+factory ApiException.fromDioError(DioException error) {
+  String message = 'Ocurrió un error inesperado';
+  int? statusCode = error.response?.statusCode;
+  dynamic data = error.response?.data;
+
+  if (error.type == DioExceptionType.connectionTimeout ||
+      error.type == DioExceptionType.receiveTimeout ||
+      error.type == DioExceptionType.sendTimeout) {
+    message = 'Tiempo de espera agotado. Verifica tu conexión.';
+  } else if (error.type == DioExceptionType.badResponse) {
+    if (data is Map && data.containsKey('message')) {
+      message = data['message'];
+    } else {
+      message = 'Error del servidor ($statusCode)';
+    }
+  } else if (error.type == DioExceptionType.connectionError) {
+    message = 'No se pudo conectar al servidor. Verifica tu internet.';
+  }
+
+  return ApiException(message: message, statusCode: statusCode, data: data);
+}
+```
+
+When `AsyncValue.guard` catches an `AppException`, the error message is available as `error.toString()` in the `.when(error: ...)` callback, which is passed directly to `ErrorView`.
+
+## AsyncValue rendering pattern
+
+Every screen in the app uses the same three-branch `.when` to render its state:
+
+```dart
+Consumer(
+  builder: (context, ref, _) {
+    final state = ref.watch(vehiculosNotifierProvider);
+    return state.when(
+      loading: () => const LoadingShimmer(),
+      error: (e, _) => ErrorView(
+        message: e.toString(),
+        onRetry: () => ref.read(vehiculosNotifierProvider.notifier).refresh(),
+      ),
+      data: (vehiculos) => vehiculos.isEmpty
+          ? const EmptyState(
+              message: 'No tienes vehículos registrados',
+              icon: Icons.directions_car,
+            )
+          : VehiculosListView(vehiculos: vehiculos),
+    );
+  },
+)
+```
+
+<Tip>
+  Pass `ref.read(provider.notifier).refresh` as the `onRetry` callback in `ErrorView`. This lets users recover from network errors without leaving the screen.
+</Tip>

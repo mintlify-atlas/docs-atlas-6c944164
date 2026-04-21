@@ -1,0 +1,230 @@
+---
+title: "Sign in and manage your session"
+description: "Log in with your ITLA matrícula and password to get your access tokens, refresh them automatically, and recover access if you forget your password."
+---
+
+Signing in to AutoZone ITLA gives you a JWT access token and a refresh token. The access token authorizes every request you make to protected endpoints — vehicles, maintenance records, fuel logs, tires, expenses, profile, and forum participation. When the token expires the app refreshes it for you automatically, so you stay signed in without any interruption.
+
+## Sign in
+
+On the login screen, enter your ITLA matrícula and your password, then tap **Iniciar Sesión**.
+
+**Endpoint**
+
+```
+POST https://taller-itla.ia3x.com/api/auth/login
+Content-Type: application/x-www-form-urlencoded
+```
+
+**`datax` payload**
+
+```json
+{
+  "matricula": "20221861",
+  "contrasena": "mypassword"
+}
+```
+
+| Field        | Type   | Required | Description                 |
+| ------------ | ------ | -------- | --------------------------- |
+| `matricula`  | string | Yes      | Your ITLA student ID number |
+| `contrasena` | string | Yes      | Your account password       |
+
+**curl example**
+
+```bash
+curl -X POST https://taller-itla.ia3x.com/api/auth/login \
+  --data-urlencode 'datax={"matricula":"20221861","contrasena":"mypassword"}'
+```
+
+**Success response**
+
+```json
+{
+  "success": true,
+  "message": "Login exitoso.",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4...",
+    "user": {
+      "id": 42,
+      "matricula": "20221861",
+      "nombre": "Mark",
+      "apellido": "Abreu",
+      "correo": "20221861@itla.edu.do",
+      "fotoUrl": "https://taller-itla.ia3x.com/api/imagen?file=perfiles/42.jpg"
+    }
+  }
+}
+```
+
+### User fields returned on login
+
+<ResponseField name="token" type="string" required>
+  JWT access token. Attach this to every protected request using the `Authorization: Bearer <token>` header.
+</ResponseField>
+
+<ResponseField name="refreshToken" type="string" required>
+  Long-lived token used to obtain a new access token when the current one expires.
+</ResponseField>
+
+<ResponseField name="user.id" type="integer" required>
+  Unique numeric identifier for your account.
+</ResponseField>
+
+<ResponseField name="user.matricula" type="string">
+  Your ITLA student ID.
+</ResponseField>
+
+<ResponseField name="user.nombre" type="string">
+  Your first name.
+</ResponseField>
+
+<ResponseField name="user.apellido" type="string">
+  Your last name.
+</ResponseField>
+
+<ResponseField name="user.correo" type="string">
+  Your ITLA email address.
+</ResponseField>
+
+<ResponseField name="user.fotoUrl" type="string">
+  URL of your profile photo, routed through the image proxy at `/imagen?file=<path>`.
+</ResponseField>
+
+## Calling protected endpoints
+
+Every endpoint that requires authentication expects a `Bearer` token in the `Authorization` header.
+
+```bash
+curl https://taller-itla.ia3x.com/api/vehiculos \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+<Tip>
+  The app adds the `Authorization` header automatically to every request once you are signed in. You only need to handle it manually when calling the API directly.
+</Tip>
+
+### Routes that require login
+
+The following features are only accessible after signing in:
+
+<CardGroup cols={2}>
+  <Card title="Vehicles" icon="car">
+    Register, view, edit, and manage your vehicles
+  </Card>
+  <Card title="Maintenance" icon="wrench">
+    Log and review service records with photos and costs
+  </Card>
+  <Card title="Fuel & oil" icon="gas-pump">
+    Track every fill-up and oil change
+  </Card>
+  <Card title="Tires" icon="circle-dot">
+    Monitor tire condition and log flat tire incidents
+  </Card>
+  <Card title="Expenses & income" icon="chart-line">
+    Record categorized expenses and income per vehicle
+  </Card>
+  <Card title="Profile" icon="user">
+    View and edit your profile details and photo
+  </Card>
+  <Card title="Forum participation" icon="comments">
+    Create topics, post replies, and view your own threads
+  </Card>
+</CardGroup>
+
+### Routes that work without login
+
+These sections of the app are publicly accessible:
+
+- Home screen
+- Forum (read-only — browse and view topics)
+- News articles
+- Educational videos
+- Vehicle catalog
+- Account registration and activation
+
+## Automatic token refresh
+
+When your access token expires the app receives a `401 Unauthorized` response. It then calls `/auth/refresh` with your stored refresh token to get new tokens and retries the original request — all without any action from you.
+
+**Endpoint**
+
+```
+POST https://taller-itla.ia3x.com/api/auth/refresh
+Content-Type: application/x-www-form-urlencoded
+```
+
+**`datax` payload**
+
+```json
+{
+  "refreshToken": "dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."
+}
+```
+
+**curl example**
+
+```bash
+curl -X POST https://taller-itla.ia3x.com/api/auth/refresh \
+  --data-urlencode 'datax={"refreshToken":"dGhpcyBpcyBhIHJlZnJlc2ggdG9rZW4..."}'
+```
+
+**Success response**
+
+```json
+{
+  "success": true,
+  "message": "Token renovado.",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+    "refreshToken": "bmV3UmVmcmVzaFRva2Vu..."
+  }
+}
+```
+
+<Note>
+  If the refresh token itself is invalid or has expired, the app clears your session and redirects you to the login screen. Sign in again to continue.
+</Note>
+
+## Forgot your password
+
+If you cannot remember your password, tap **¿Olvidaste tu contraseña?** on the login screen. Enter your matrícula in the sheet that appears and tap **Restablecer**. The API sends a temporary password to your ITLA email address.
+
+**Endpoint**
+
+```
+POST https://taller-itla.ia3x.com/api/auth/olvidar
+Content-Type: application/x-www-form-urlencoded
+```
+
+**`datax` payload**
+
+```json
+{
+  "matricula": "20221861"
+}
+```
+
+**curl example**
+
+```bash
+curl -X POST https://taller-itla.ia3x.com/api/auth/olvidar \
+  --data-urlencode 'datax={"matricula":"20221861"}'
+```
+
+**Success response**
+
+```json
+{
+  "success": true,
+  "message": "Se envió una contraseña temporal a tu correo.",
+  "data": {}
+}
+```
+
+Use the temporary password to sign in, then update your password in your profile settings.
+
+## Sign out
+
+To end your session, go to the **Perfil** tab and tap **Cerrar Sesión**. The app clears your stored tokens and returns you to the home screen. You can still browse public content — news, videos, catalog, and the forum — without being signed in.

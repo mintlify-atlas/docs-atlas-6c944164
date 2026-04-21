@@ -1,0 +1,78 @@
+---
+title: "AutoZone ITLA: Vehicle management for ITLA students"
+description: "AutoZone ITLA is a Flutter Android app for ITLA students to register vehicles, track maintenance, fuel, tires, and expenses from one place."
+---
+
+AutoZone ITLA is a Flutter-based Android application built for ITLA students to manage their vehicles in one place. After registering with your ITLA student ID (matrícula), you can log maintenance records, fuel and oil fills, tire condition, and financial data for each vehicle you own. The app also gives you access to community features — a forum, automotive news, educational videos, and a vehicle catalog — several of which are available without logging in.
+
+All data is powered by the REST API at `https://taller-itla.ia3x.com/api`. Interactive API docs are available at the [Swagger portal](https://taller-itla.ia3x.com/api/swagger).
+
+## Feature areas
+
+<CardGroup cols={3}>
+  <Card title="Vehicles" icon="car" href="/features/vehicles">
+    Register cars and trucks with plate, chassis, make, model, year, and photo. View a financial summary per vehicle.
+  </Card>
+  <Card title="Maintenance" icon="screwdriver-wrench" href="/features/maintenance">
+    Log service records with type, cost, parts used, date, and up to five photos per entry.
+  </Card>
+  <Card title="Fuel & oil" icon="gas-pump" href="/features/fuel">
+    Track every fuel fill-up and oil change with quantity, unit (gallons, liters, qt), and cost in RD$.
+  </Card>
+  <Card title="Tires" icon="circle-dot" href="/features/tires">
+    Monitor each tire's condition (good, fair, bad, replaced) and log flat tire incidents with descriptions.
+  </Card>
+  <Card title="Expenses & income" icon="chart-line" href="/features/expenses">
+    Categorize vehicle expenses (insurance, parking, fines) and income. See the running balance per vehicle.
+  </Card>
+  <Card title="Forum" icon="comments" href="/features/forum">
+    Browse community threads and vehicle discussions. Log in to create topics and post replies.
+  </Card>
+  <Card title="News" icon="newspaper" href="/features/news">
+    Read the latest Dominican automotive news with images, summaries, and full HTML article content.
+  </Card>
+  <Card title="Videos" icon="play" href="/features/videos">
+    Watch curated YouTube videos on vehicle maintenance, engine care, brake changes, and more.
+  </Card>
+  <Card title="Catalog" icon="list" href="/features/catalog">
+    Browse and search a vehicle catalog by make, model, year, and price range, with full specs and photo galleries.
+  </Card>
+</CardGroup>
+
+## Who AutoZone ITLA is for
+
+AutoZone ITLA is designed for ITLA students. Registration requires a valid ITLA matrícula (student ID number). Once your account is activated, you can link all your personal vehicles to your profile and access the full set of management features.
+
+<Note>
+  The forum, news, videos, and catalog are **publicly accessible** — you can browse them without logging in. Vehicles, maintenance, fuel, tires, expenses, income, and forum participation all require authentication.
+</Note>
+
+## How the app is organized
+
+The bottom navigation bar provides access to five main sections:
+
+| Tab | Icon | Auth required |
+|-----|------|---------------|
+| Home | Home | No |
+| Vehicles | Car | Yes |
+| Forum | Forum | No (read-only) |
+| News | Newspaper | No |
+| Catalog | Menu book | No |
+| Profile | Person | Yes |
+
+Videos and the About screen are accessible from the home screen quick-access grid and do not require authentication.
+
+## The API
+
+Every screen in the app consumes the REST API at `https://taller-itla.ia3x.com/api`. All POST requests encode their JSON payload in a `datax` field using `application/x-www-form-urlencoded`:
+
+```
+Content-Type: application/x-www-form-urlencoded
+Body: datax={"campo":"valor"}
+```
+
+Protected endpoints require a Bearer token in the `Authorization` header. The app stores the token and refresh token securely and refreshes them automatically when they expire.
+
+<Tip>
+  Visit the [quickstart](/quickstart) to register an account, activate it, and add your first vehicle using real API calls.
+</Tip>

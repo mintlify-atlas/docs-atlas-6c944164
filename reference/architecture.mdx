@@ -1,0 +1,388 @@
+---
+title: 'App architecture and project structure'
+description: 'Feature-sliced Flutter app with four clear layers: widgets, Riverpod providers, repositories, and a Dio HTTP client with automatic Bearer token refresh.'
+---
+
+AutoZone ITLA is structured as a feature-sliced Flutter application. Each feature is self-contained under `lib/features/`, carrying its own data, domain, and presentation layers. Shared infrastructure — the HTTP client, routing, theme, and constants — lives in `lib/core/`. Cross-feature widgets and models are in `lib/shared/`. This layout keeps features independently navigable, testable, and replaceable without touching the rest of the app.
+
+## Project structure
+
+```
+lib/
+├── main.dart                          # Entry point, ProviderScope
+├── app.dart                           # MaterialApp.router with go_router
+│
+├── core/
+│   ├── api/
+│   │   ├── api_client.dart            # Dio instance (Riverpod provider)
+│   │   ├── auth_interceptor.dart      # Bearer token + auto-refresh
+│   │   └── api_exceptions.dart        # Typed error mapping
+│   ├── router/
+│   │   ├── app_router.dart            # go_router full config
+│   │   └── router_guard.dart          # Auth redirect guard
+│   ├── theme/
+│   │   ├── app_colors.dart
+│   │   ├── app_text_styles.dart
+│   │   └── app_theme.dart             # ThemeData (Material 3)
+│   ├── constants/
+│   │   └── app_constants.dart         # baseUrl, token keys, enums
+│   └── utils/
+│       ├── date_utils.dart
+│       └── validators.dart
+│
+├── features/
+│   ├── auth/
+│   │   ├── data/
+│   │   │   ├── auth_repository.dart
+│   │   │   └── auth_local_datasource.dart
+│   │   ├── domain/
+│   │   │   └── auth_models.dart       # @freezed
+│   │   └── presentation/
+│   │       ├── login_screen.dart
+│   │       ├── registro_screen.dart
+│   │       ├── activacion_screen.dart
+│   │       └── providers/
+│   │           └── auth_provider.dart
+│   │
+│   ├── vehiculos/
+│   │   ├── data/
+│   │   │   └── vehiculos_repository.dart
+│   │   ├── domain/
+│   │   │   └── vehiculo_model.dart
+│   │   └── presentation/
+│   │       ├── vehiculos_list_screen.dart
+│   │       ├── vehiculo_detalle_screen.dart
+│   │       ├── vehiculo_form_screen.dart
+│   │       └── providers/
+│   │           └── vehiculos_provider.dart
+│   │
+│   ├── mantenimientos/   # same data/domain/presentation structure
+│   ├── combustible/
+│   ├── gomas/
+│   ├── gastos/
+│   ├── foro/
+│   ├── noticias/
+│   ├── videos/
+│   ├── catalogo/
+│   └── perfil/
+│
+└── shared/
+    ├── widgets/
+    │   ├── app_button.dart
+    │   ├── app_text_field.dart
+    │   ├── app_card.dart
+    │   ├── loading_shimmer.dart
+    │   ├── error_view.dart
+    │   ├── empty_state.dart
+    │   ├── vehicle_image.dart
+    │   └── app_flushbar.dart
+    └── models/
+        └── api_response.dart          # Generic @freezed wrapper
+```
+
+## Layer responsibilities
+
+The app is divided into four layers. Each layer has a single direction of dependency — upper layers call down, never the reverse.
+
+<Steps>
+  <Step title="Presentation — widgets and screens">
+    Flutter widgets render UI and read state from Riverpod providers via `ref.watch`. Screens never call HTTP directly; they call notifier methods and observe `AsyncValue<T>` for loading, data, and error states.
+  </Step>
+  <Step title="Riverpod providers — state management bridge">
+    Providers (generated with `@riverpod`) sit between screens and repositories. An `AsyncNotifier` holds the current list or detail state, calls the repository on `build()`, and exposes mutation methods (`crear`, `editar`, `refresh`). `FutureProvider` is used for read-only data that does not need mutation.
+  </Step>
+  <Step title="Repositories — business logic and HTTP abstraction">
+    Each feature has one repository class, registered as a Riverpod provider. The repository owns all HTTP calls for that feature, maps raw JSON to domain models, and converts `DioException` into `ApiException`. Screens never see raw Dio responses.
+  </Step>
+  <Step title="API client — HTTP transport">
+    A single `Dio` instance is created by `dioClientProvider` and shared across all repositories. It attaches the `AuthInterceptor` (Bearer token + automatic refresh) and a `LogInterceptor` for debugging. The base URL is `https://taller-itla.ia3x.com/api`.
+  </Step>
+</Steps>
+
+```
+Presentation (Widgets + Providers)
+        │  watch / read
+        ▼
+   Riverpod Providers
+        │  call methods
+        ▼
+    Repositories (Domain/Data)
+        │  HTTP via Dio
+        ▼
+    API Client (Dio + Interceptor)
+        │
+        ▼
+  https://taller-itla.ia3x.com/api
+```
+
+## The API client
+
+`core/api/api_client.dart` creates the `Dio` singleton as a code-generated Riverpod provider. All repositories read it with `ref.read(dioClientProvider)`.
+
+```dart api_client.dart
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'auth_interceptor.dart';
+import '../constants/app_constants.dart';
+
+part 'api_client.g.dart';
+
+@riverpod
+Dio dioClient(Ref ref) {
+  final dio = Dio(BaseOptions(
+    baseUrl: AppConstants.baseUrl,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 15),
+  ));
+
+  dio.interceptors.add(ref.watch(authInterceptorProvider));
+  dio.interceptors.add(LogInterceptor(
+    requestBody: true,
+    responseBody: true,
+    error: true,
+  ));
+
+  return dio;
+}
+```
+
+<Note>
+  `ref.watch` (not `ref.read`) is used for `authInterceptorProvider` so the `Dio` instance is recreated when the interceptor provider is invalidated — for example, after logout clears secure storage.
+</Note>
+
+## The auth interceptor
+
+`AuthInterceptor` handles two concerns automatically: attaching the stored Bearer token to every outgoing request, and refreshing the token pair when the server returns `401`.
+
+```dart auth_interceptor.dart
+class AuthInterceptor extends Interceptor {
+  final Ref _ref;
+  AuthInterceptor(this._ref);
+
+  static const _storage = FlutterSecureStorage();
+
+  @override
+  void onRequest(
+      RequestOptions options, RequestInterceptorHandler handler) async {
+    final token = await _storage.read(key: AppConstants.tokenKey);
+    if (token != null) {
+      options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) async {
+    if (err.response?.statusCode == 401) {
+      final refreshToken =
+          await _storage.read(key: AppConstants.refreshTokenKey);
+      if (refreshToken != null && refreshToken.isNotEmpty) {
+        try {
+          final dio = Dio(BaseOptions(baseUrl: AppConstants.baseUrl));
+          final res = await dio.post('/auth/refresh',
+              data: FormData.fromMap(
+                  {'datax': '{"refreshToken":"$refreshToken"}'}));
+
+          if (res.statusCode == 200 || res.statusCode == 201) {
+            final data = res.data['data'];
+            final newToken = data['token'];
+            final newRefresh = data['refreshToken'];
+
+            await _storage.write(key: AppConstants.tokenKey, value: newToken);
+            await _storage.write(
+                key: AppConstants.refreshTokenKey, value: newRefresh);
+
+            err.requestOptions.headers['Authorization'] = 'Bearer $newToken';
+            final retryResponse = await dio.fetch(err.requestOptions);
+            return handler.resolve(retryResponse);
+          }
+        } catch (_) {
+          await _storage.deleteAll();
+          try {
+            _ref.read(authStateNotifierProvider.notifier).logout();
+          } catch (_) {}
+        }
+      } else {
+        await _storage.deleteAll();
+        try {
+          _ref.read(authStateNotifierProvider.notifier).logout();
+        } catch (_) {}
+      }
+    }
+    handler.next(err);
+  }
+}
+```
+
+When token refresh fails (network error, expired refresh token, or the server rejects it), the interceptor calls `deleteAll()` on secure storage and triggers `authStateNotifierProvider.notifier.logout()` to push the user back to the login screen.
+
+## Repository pattern
+
+Every feature has a single repository that owns all HTTP calls for that domain. Repositories are themselves Riverpod providers, so they receive the `Ref` at construction time and read the shared `dioClientProvider` on demand.
+
+```dart vehiculos_repository.dart
+@riverpod
+VehiculosRepository vehiculosRepository(Ref ref) => VehiculosRepository(ref);
+
+class VehiculosRepository {
+  final Ref _ref;
+  VehiculosRepository(this._ref);
+
+  Dio get _dio => _ref.read(dioClientProvider);
+
+  FormData _buildFormData(Map<String, dynamic> data) {
+    return FormData.fromMap({'datax': jsonEncode(data)});
+  }
+
+  Future<ApiResponse<List<Vehiculo>>> getVehiculos() async {
+    try {
+      final response = await _dio.get('/vehiculos');
+      return ApiResponse<List<Vehiculo>>.fromJson(
+        response.data,
+        (json) => (json as List)
+            .map((e) => Vehiculo.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+
+  Future<ApiResponse<Vehiculo>> createVehiculo(Vehiculo vehiculo) async {
+    try {
+      final data = vehiculo.toJson()
+        ..removeWhere((k, v) => v == null)
+        ..remove('foto_url')
+        ..remove('fecha_registro')
+        ..remove('usuario_id');
+      final response = await _dio.post(
+        '/vehiculos',
+        data: _buildFormData(data),
+      );
+      return ApiResponse<Vehiculo>.fromJson(
+        response.data,
+        (json) => Vehiculo.fromJson(json as Map<String, dynamic>),
+      );
+    } on DioException catch (e) {
+      throw ApiException.fromDioError(e);
+    }
+  }
+}
+```
+
+<Tip>
+  All POST requests wrap the payload in a `datax` field as form-encoded JSON. The `_buildFormData` helper on every repository handles this convention consistently. Photo uploads add a `MultipartFile` alongside `datax` in the same `FormData`.
+</Tip>
+
+## POST convention
+
+The API expects all POST bodies as `application/x-www-form-urlencoded` with the payload serialized inside a `datax` field:
+
+```
+Content-Type: application/x-www-form-urlencoded
+Body: datax={"campo":"valor","otro":123}
+```
+
+Photo endpoints use `multipart/form-data` instead, with `datax` as a text field and the file as a separate field.
+
+## Domain models
+
+The `Vehiculo` model in `features/vehiculos/domain/vehiculo_model.dart` is hand-written with a custom `fromJson` that handles the two different field name conventions the API returns (snake_case in list responses, camelCase in detail responses):
+
+```dart vehiculo_model.dart
+class Vehiculo {
+  final int id;
+  final String marca;
+  final String modelo;
+  final int anio;
+  final String placa;
+  final String chasis;
+  final int? cantidadRuedas;
+  final String? foto;
+  final int? usuarioId;
+  final String? fechaRegistro;
+
+  factory Vehiculo.fromJson(Map<String, dynamic> json) {
+    final isListResponse = json.containsKey('cantidad_ruedas');
+    return Vehiculo(
+      id: json['id'] as int? ?? 0,
+      marca: json['marca'] as String? ?? '',
+      modelo: json['modelo'] as String? ?? '',
+      anio: json['anio'] as int? ?? 0,
+      placa: json['placa'] as String? ?? '',
+      chasis: json['chasis'] as String? ?? '',
+      cantidadRuedas: isListResponse
+          ? json['cantidad_ruedas'] as int?
+          : json['cantidadRuedas'] as int?,
+      foto: isListResponse
+          ? json['foto_url'] as String?
+          : json['fotoUrl'] as String?,
+      usuarioId: json['usuario_id'] as int? ?? json['usuarioId'] as int?,
+      fechaRegistro: isListResponse
+          ? json['fecha_registro'] as String?
+          : json['fechaRegistro'] as String?,
+    );
+  }
+}
+```
+
+Other features use `@freezed` with `@JsonSerializable` for automatic code generation. The shared `ApiResponse<T>` wrapper is also Freezed:
+
+```dart api_response.dart
+@Freezed(genericArgumentFactories: true)
+class ApiResponse<T> with _$ApiResponse<T> {
+  const factory ApiResponse({
+    required bool success,
+    String? message,
+    T? data,
+  }) = _ApiResponse<T>;
+
+  factory ApiResponse.fromJson(
+          Map<String, dynamic> json, T Function(Object?) fromJsonT) =>
+      _$ApiResponseFromJson(json, fromJsonT);
+}
+```
+
+## Code generation
+
+Three code generators run together via `build_runner`:
+
+<CardGroup cols={3}>
+  <Card title="riverpod_generator" icon="bolt">
+    Generates `_$XxxNotifier` base classes and `xxxProvider` from `@riverpod` annotations.
+  </Card>
+  <Card title="freezed" icon="snowflake">
+    Generates immutable value classes with `copyWith`, pattern matching, and equality from `@freezed` annotations.
+  </Card>
+  <Card title="json_serializable" icon="code">
+    Generates `fromJson` / `toJson` for classes annotated with `@JsonSerializable`, used together with `@freezed`.
+  </Card>
+</CardGroup>
+
+Run generation after modifying any annotated file:
+
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+## Shared widgets
+
+The `shared/widgets/` directory contains app-wide building blocks used across features:
+
+| Widget | Purpose |
+|--------|---------|
+| `AppButton` | Full-width elevated button with loading state |
+| `AppTextField` | Styled text input with validation support |
+| `AppCard` | Card with consistent border radius and elevation |
+| `LoadingShimmer` | Shimmer placeholder for list and grid skeletons |
+| `ErrorView` | Error message with retry callback |
+| `EmptyState` | Empty list illustration with message |
+| `VehicleImage` | `CachedNetworkImage` wrapper with vehicle placeholder |
+| `AppFlushbar` | Themed success/error notification using `another_flushbar` |
+
+## Feature list
+
+The app contains thirteen feature modules:
+
+`auth` · `home` · `vehiculos` · `mantenimientos` · `combustible` · `gomas` · `gastos` · `foro` · `noticias` · `videos` · `catalogo` · `perfil` · (router + theme in `core`)

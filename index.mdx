@@ -1,97 +1,65 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "AutoZone ITLA: Complete Vehicle Management App"
+description: "AutoZone ITLA is a Flutter mobile app that helps you register vehicles, track maintenance, monitor fuel and tire health, manage expenses, and connect with an automotive community."
 ---
 
-## Setting up
+AutoZone ITLA is a comprehensive vehicle management application built with Flutter for Android. It gives you a single place to track every aspect of your vehicles — from maintenance history and fuel logs to tire condition and financial summaries — while also keeping you connected through a community forum, automotive news, educational videos, and a searchable vehicle catalog.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quick Start" icon="rocket" href="/quickstart">
+    Get the app running and register your first vehicle in minutes
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Vehicle Management" icon="car" href="/features/vehicles">
+    Register, view, and manage all your vehicles with full financial summaries
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Maintenance Tracking" icon="wrench" href="/features/maintenance">
+    Log service records with photos, costs, and parts details
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/reference/api-overview">
+    Explore all available REST API endpoints and integration patterns
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## What you can do with AutoZone ITLA
 
-Everything you need to create world-class documentation.
+<CardGroup cols={3}>
+  <Card title="Track Maintenance" icon="screwdriver-wrench" href="/features/maintenance">
+    Record oil changes, brake jobs, and any service with photos and cost breakdowns
+  </Card>
+  <Card title="Monitor Fuel & Oil" icon="gas-pump" href="/features/fuel">
+    Log every fill-up and oil change with amount, unit, and cost
+  </Card>
+  <Card title="Tire Health" icon="circle-dot" href="/features/tires">
+    Track the condition of each tire individually and log flat tire incidents
+  </Card>
+  <Card title="Expenses & Income" icon="chart-line" href="/features/expenses">
+    Categorize expenses and income per vehicle with full financial balance
+  </Card>
+  <Card title="Community Forum" icon="comments" href="/features/forum">
+    Browse automotive discussions and participate with your own vehicles
+  </Card>
+  <Card title="News & Videos" icon="newspaper" href="/features/news">
+    Stay current with Dominican automotive news and educational video guides
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started in 4 steps
 
-## Need inspiration?
+<Steps>
+  <Step title="Register your account">
+    Sign up using your ITLA student ID (matrícula). The API returns a temporary activation token.
+  </Step>
+  <Step title="Activate your account">
+    Set your password using the activation token. You'll receive a JWT token and refresh token for all future requests.
+  </Step>
+  <Step title="Add your first vehicle">
+    Tap the vehicles section and register your car with plate number, chassis, make, model, year, and an optional photo.
+  </Step>
+  <Step title="Start tracking">
+    Log maintenance, fuel, tire status, and expenses — and explore the community forum, news, and video content.
+  </Step>
+</Steps>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Note>
+  AutoZone ITLA connects to the REST API at `https://taller-itla.ia3x.com/api`. Interactive API documentation is available at the [Swagger portal](https://taller-itla.ia3x.com/api/swagger).
+</Note>

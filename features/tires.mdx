@@ -1,0 +1,152 @@
+---
+title: 'Monitor tire condition and flat tire history'
+description: 'View a color-coded top-down tire map, update each tire state, and log flat tire incidents with descriptions and dates for any vehicle.'
+---
+
+The Tires module gives you a visual snapshot of every tire on your vehicle and a complete flat tire history. Because tire count varies by vehicle type, the screen adapts to the `cantidadRuedas` value you set when registering the vehicle. You must be logged in to access this feature.
+
+## Getting to the tires screen
+
+Open the detail screen for any vehicle, then tap **Gomas** in the module grid. The app fetches the current state of each tire and renders the layout immediately.
+
+## Reading the tire map
+
+At the top of the screen you'll see a top-down diagram of your vehicle with each tire drawn in its correct position. The color of each tire tells you its current condition at a glance:
+
+| State | Color | Meaning |
+|-------|-------|---------|
+| `buena` | Green | Tire is in good condition |
+| `regular` | Amber / yellow | Tire shows wear; monitor it |
+| `mala` | Red | Tire is in poor condition; replace soon |
+| `reemplazada` | Blue | Tire has been replaced |
+
+A color legend below the diagram repeats these labels so you can quickly orient yourself.
+
+Below the diagram, a list shows each tire with its position label (e.g. `Delantera Izquierda`), axle, and a chip with the current state. If a tire has any logged flat incidents, a warning icon appears next to it.
+
+## Updating a tire state
+
+<Steps>
+  <Step title="Open the state dialog">
+    Tap a tire in the diagram or tap the edit icon next to any tire in the list. A dialog opens showing the four state options.
+  </Step>
+  <Step title="Select the new state">
+    Tap one of the four options: **Buena**, **Regular**, **Mala**, or **Reemplazada**.
+  </Step>
+  <Step title="Save">
+    Tap **Guardar**. The server updates the tire state and the diagram refreshes with the new color.
+  </Step>
+</Steps>
+
+## Logging a flat tire
+
+<Steps>
+  <Step title="Open the state dialog">
+    Tap any tire in the diagram or the edit icon in the list.
+  </Step>
+  <Step title="Open the flat tire form">
+    Inside the dialog, tap **+ Registrar pinchazo**. A separate dialog opens.
+  </Step>
+  <Step title="Describe the incident">
+    Type a short **Descripción** of what happened (e.g. `Clavo en la banda de rodamiento`).
+  </Step>
+  <Step title="Set the date">
+    Tap the **Fecha** field and pick the date the flat occurred.
+  </Step>
+  <Step title="Submit">
+    Tap **Registrar**. The incident is saved to the tire's history.
+  </Step>
+</Steps>
+
+<Note>
+  The number of tires shown matches the `cantidadRuedas` field on the vehicle. A 4-wheel vehicle will show 4 tire positions; an 18-wheel truck will show 18. Always set the correct wheel count when registering a vehicle.
+</Note>
+
+## API reference
+
+### Get tires for a vehicle
+
+```http
+GET /gomas?vehiculo_id={id}
+```
+
+<ParamField path="query.vehiculo_id" type="number" required>
+  ID of the vehicle whose tires you want to retrieve.
+</ParamField>
+
+Returns an array of tire objects, each containing the tire's current state and its flat tire history.
+
+### Update tire state
+
+```http
+POST /gomas/actualizar
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json datax example
+{
+  "goma_id": 7,
+  "estado": "reemplazada"
+}
+```
+
+### Log a flat tire
+
+```http
+POST /gomas/pinchazos
+Content-Type: application/x-www-form-urlencoded
+```
+
+<ParamField path="body.datax" type="string" required>
+  JSON-serialized string with the fields below.
+</ParamField>
+
+```json datax example
+{
+  "goma_id": 7,
+  "descripcion": "Clavo en la banda de rodamiento",
+  "fecha": "2026-04-10"
+}
+```
+
+## Tire model fields
+
+<ResponseField name="id" type="number" required>
+  Unique tire identifier.
+</ResponseField>
+
+<ResponseField name="vehiculoId" type="number" required>
+  ID of the vehicle this tire belongs to.
+</ResponseField>
+
+<ResponseField name="posicion" type="string" required>
+  Human-readable tire position (e.g. `Delantera Izquierda`, `Trasera Derecha`).
+</ResponseField>
+
+<ResponseField name="eje" type="string" required>
+  Axle the tire belongs to (e.g. `Delantero`, `Trasero`).
+</ResponseField>
+
+<ResponseField name="estado" type="string" required>
+  Current tire condition. One of: `buena`, `regular`, `mala`, `reemplazada`.
+</ResponseField>
+
+<ResponseField name="pinchazos" type="object[]">
+  List of flat tire incidents recorded for this tire.
+
+  <Expandable title="Pinchazo fields">
+    <ResponseField name="id" type="number" required>
+      Unique flat tire incident identifier.
+    </ResponseField>
+    <ResponseField name="descripcion" type="string" required>
+      Description of the flat tire incident.
+    </ResponseField>
+    <ResponseField name="fecha" type="string" required>
+      Date of the incident in `YYYY-MM-DD` format.
+    </ResponseField>
+  </Expandable>
+</ResponseField>

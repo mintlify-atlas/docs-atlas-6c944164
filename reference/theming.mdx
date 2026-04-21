@@ -1,0 +1,291 @@
+---
+title: 'Colors, typography, and Material 3 theme'
+description: 'Color palette, light and dark ThemeData, text style scale, tire state colors, and widget-level overrides defined in AppColors, AppTheme, and AppTextStyles.'
+---
+
+AutoZone ITLA uses Material 3 (`useMaterial3: true`) with a `ColorScheme.fromSeed` seeded from the app's primary red. Both a light theme and a dark theme are defined in `AppTheme`; the active theme is toggled by the platform brightness. All semantic color constants live in `AppColors` and are imported wherever colors are needed directly rather than inferred from `Theme.of(context)`.
+
+## Color palette
+
+```dart app_colors.dart
+import 'package:flutter/material.dart';
+
+class AppColors {
+  static const Color primary          = Color(0xFFD32F2F); // Red
+  static const Color secondary        = Color(0xFF1976D2); // Blue
+
+  static const Color background       = Color(0xFFF5F5F5);
+  static const Color surface          = Colors.white;
+  static const Color error            = Color(0xFFB00020);
+
+  static const Color textPrimary      = Color(0xFF212121);
+  static const Color textSecondary    = Color(0xFF757575);
+
+  // Dark theme surfaces
+  static const Color darkBackground   = Color(0xFF121212);
+  static const Color darkSurface      = Color(0xFF1E1E1E);
+  static const Color darkTextPrimary  = Color(0xFFE0E0E0);
+  static const Color darkTextSecondary = Color(0xFFBDBDBD);
+}
+```
+
+### Semantic color reference
+
+| Token | Hex | Role |
+|-------|-----|------|
+| `primary` | `#D32F2F` | Brand red — buttons, AppBar, active nav indicator seed |
+| `secondary` | `#1976D2` | Accent blue — links, secondary actions |
+| `background` | `#F5F5F5` | Scaffold background (light) |
+| `surface` | `#FFFFFF` | Card and sheet backgrounds (light) |
+| `error` | `#B00020` | Error states, destructive actions |
+| `textPrimary` | `#212121` | Default body and heading text (light) |
+| `textSecondary` | `#757575` | Muted labels, metadata, placeholders (light) |
+| `darkBackground` | `#121212` | Scaffold background (dark) |
+| `darkSurface` | `#1E1E1E` | Card and sheet backgrounds (dark) — also used as AppBar background in dark mode |
+| `darkTextPrimary` | `#E0E0E0` | Default body text (dark) |
+| `darkTextSecondary` | `#BDBDBD` | Muted labels (dark) |
+
+### Tire state colors
+
+Tire condition is visualised on the interactive top-down vehicle diagram using these dedicated colors, which are defined in the spec and referenced in `GomasScreen`:
+
+| State | Token | Hex | Color |
+|-------|-------|-----|-------|
+| Good | `gomaGood` | `#388E3C` | Green |
+| Regular | `gomaRegular` | `#F9A825` | Amber |
+| Bad | `gomaBad` | `#D32F2F` | Red (same as `primary`) |
+| Replaced | `gomaReplaced` | `#1565C0` | Dark blue |
+
+<Note>
+  Tire state colors are not defined in the current `app_colors.dart` file — that file contains only the core palette. Add `gomaGood`, `gomaRegular`, `gomaBad`, and `gomaReplaced` as static constants to `AppColors` before referencing them in `GomasScreen`.
+</Note>
+
+## ThemeData configuration
+
+`AppTheme` exposes two static getters — `lightTheme` and `darkTheme` — consumed by `MaterialApp.router` in `app.dart`.
+
+### Light theme
+
+```dart app_theme.dart
+static ThemeData get lightTheme {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    primaryColor: AppColors.primary,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: Brightness.light,
+      primary: AppColors.primary,
+      secondary: AppColors.secondary,
+      error: AppColors.error,
+      surface: AppColors.surface,
+    ),
+    scaffoldBackgroundColor: AppColors.background,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: AppColors.primary,
+      foregroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+    ),
+    cardTheme: CardThemeData(
+      color: AppColors.surface,
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    textTheme: TextTheme(
+      headlineLarge: TextStyle(fontSize: 24, fontWeight: FontWeight.bold,  color: AppColors.textPrimary),
+      headlineMedium: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+      titleLarge:    TextStyle(fontSize: 18, fontWeight: FontWeight.w600,  color: AppColors.textPrimary),
+      bodyLarge:     TextStyle(fontSize: 16, color: AppColors.textPrimary),
+      bodyMedium:    TextStyle(fontSize: 14, color: AppColors.textPrimary),
+      bodySmall:     TextStyle(fontSize: 12, color: AppColors.textSecondary),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: Colors.grey),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.primary, width: 2),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: const BorderSide(color: AppColors.error),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: AppColors.surface,
+      indicatorColor: AppColors.primary.withOpacity(0.1),
+    ),
+  );
+}
+```
+
+### Dark theme
+
+The dark theme uses the same `ColorScheme.fromSeed` approach with `Brightness.dark`. The key surface overrides are:
+
+| Property | Light value | Dark value |
+|----------|-------------|------------|
+| `scaffoldBackgroundColor` | `#F5F5F5` | `#121212` |
+| `surface` (cards, sheets) | `#FFFFFF` | `#1E1E1E` |
+| AppBar `backgroundColor` | `#D32F2F` | `#1E1E1E` |
+| `inputDecorationTheme.fillColor` | `Colors.white` | `#1E1E1E` |
+| NavigationBar `backgroundColor` | `#FFFFFF` | `#1E1E1E` |
+
+```dart app_theme.dart
+static ThemeData get darkTheme {
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    primaryColor: AppColors.primary,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: AppColors.primary,
+      brightness: Brightness.dark,
+      primary: AppColors.primary,
+      secondary: AppColors.secondary,
+      error: AppColors.error,
+      surface: AppColors.darkSurface,
+    ),
+    scaffoldBackgroundColor: AppColors.darkBackground,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Color(0xFF1E1E1E),
+      foregroundColor: Colors.white,
+      elevation: 0,
+      centerTitle: true,
+    ),
+    // ... card, text, button, input themes mirror light with dark surface values
+  );
+}
+```
+
+## Typography
+
+`AppTextStyles` provides named static `TextStyle` constants for use outside of `Theme.of(context).textTheme`. These are aligned with the Material 3 type scale slots used in the `TextTheme`.
+
+```dart app_text_styles.dart
+class AppTextStyles {
+  static const TextStyle h1 = TextStyle(
+    fontSize: 24,
+    fontWeight: FontWeight.bold,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle h2 = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.bold,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle h3 = TextStyle(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle bodyLarge = TextStyle(
+    fontSize: 16,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle bodyMedium = TextStyle(
+    fontSize: 14,
+    color: AppColors.textPrimary,
+  );
+
+  static const TextStyle bodySmall = TextStyle(
+    fontSize: 12,
+    color: AppColors.textSecondary,
+  );
+
+  static const TextStyle button = TextStyle(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    color: Colors.white,
+  );
+}
+```
+
+### Typography scale reference
+
+The spec defines the following Material 3 type roles, which map to the `TextTheme` slots set in `AppTheme`:
+
+| Style | `AppTextStyles` equivalent | Size | Weight | Use case |
+|-------|---------------------------|------|--------|----------|
+| `displayMedium` | — | 28 | Bold | Large section headings (spec-level) |
+| `headlineLarge` | `h1` | 24 | Bold | Screen-level headings |
+| `headlineMedium` | `h2` | 20 | Bold | Card headings, screen subtitles |
+| `titleLarge` | `h3` | 18 | SemiBold (w600) | Card headers, dialog titles |
+| `titleMedium` | — | 16 | Medium (w500) | List item titles, section labels |
+| `bodyLarge` | `bodyLarge` | 16 | Regular | Primary body text |
+| `bodyMedium` | `bodyMedium` | 14 | Regular | Secondary body text, descriptions |
+| `bodySmall` | `bodySmall` | 12 | Regular | Metadata, dates, muted captions |
+| `labelMedium` | — | 12 | Medium | Chips, badges, navigation labels |
+| `labelSmall` | — | 11 | Regular | Fine-print metadata |
+
+<Tip>
+  Prefer `Theme.of(context).textTheme.bodyMedium` over `AppTextStyles.bodyMedium` directly in widget trees so that dark-mode color overrides propagate automatically. Use the static constants only when a `BuildContext` is not available (e.g., in `const` constructors or constants files).
+</Tip>
+
+## Widget-level theme overrides
+
+### AppBar
+
+| Property | Value |
+|----------|-------|
+| `backgroundColor` | `AppColors.primary` (`#D32F2F`) |
+| `foregroundColor` | `Colors.white` |
+| `elevation` | `0` |
+| `centerTitle` | `true` |
+
+### Cards
+
+| Property | Value |
+|----------|-------|
+| `color` | `AppColors.surface` (white in light mode) |
+| `elevation` | `2` |
+| `borderRadius` | `12` (via `RoundedRectangleBorder`) |
+
+### `ElevatedButton`
+
+| Property | Value |
+|----------|-------|
+| `backgroundColor` | `AppColors.primary` |
+| `foregroundColor` | `Colors.white` |
+| `vertical padding` | `16 px` |
+| `horizontal padding` | `24 px` |
+| `borderRadius` | `8` |
+
+### `InputDecoration`
+
+| Property | Light value |
+|----------|-------------|
+| `filled` | `true` |
+| `fillColor` | `Colors.white` |
+| `border.borderRadius` | `8` |
+| `enabledBorder` | `Colors.grey.shade300`, no fill border |
+| `focusedBorder` | `AppColors.primary`, width `2` |
+| `errorBorder` | `AppColors.error` |
+
+### `NavigationBar`
+
+| Property | Value |
+|----------|-------|
+| `backgroundColor` | `AppColors.surface` |
+| `indicatorColor` | `AppColors.primary.withOpacity(0.1)` |
+| Label font | `fontSize: 11, fontWeight: FontWeight.w500` (spec) |

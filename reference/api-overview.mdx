@@ -1,0 +1,272 @@
+---
+title: 'REST API overview and request conventions'
+description: 'Base URL, POST datax encoding, multipart uploads, standard response envelope, Bearer auth, token refresh flow, and the safeCall error-handling pattern.'
+---
+
+Every repository in AutoZone ITLA communicates with a single REST backend through a shared Dio client. This page documents the base URL, the unconventional `datax` POST encoding every endpoint expects, the standard JSON envelope returned on every response, and the error-handling pattern that wraps all HTTP calls.
+
+## Base URL and tooling
+
+The production API is hosted at:
+
+```
+https://taller-itla.ia3x.com/api
+```
+
+This value is centralised in `app_constants.dart` and injected into the Dio `BaseOptions` so no feature code ever hard-codes it:
+
+```dart app_constants.dart
+class AppConstants {
+  static const String baseUrl = 'https://taller-itla.ia3x.com/api';
+  static const String appName = 'AutoZone ITLA';
+
+  // Storage Keys
+  static const String tokenKey = 'token';
+  static const String refreshTokenKey = 'refreshToken';
+  static const String userKey = 'user_data';
+}
+```
+
+<Columns cols={2}>
+  <Card title="Interactive Swagger docs" icon="book-open" href="https://taller-itla.ia3x.com/api/swagger">
+    Try every endpoint directly in the browser with the hosted Swagger UI.
+  </Card>
+  <Card title="Server update trigger" icon="arrow-up-circle" href="https://taller-itla.ia3x.com/update">
+    `GET /update` — pulls the latest source and restarts the API process.
+  </Card>
+</Columns>
+
+## Dio client configuration
+
+The `dioClient` provider creates a pre-configured `Dio` instance with a 15-second timeout on both connect and receive, attaches the `AuthInterceptor` for automatic Bearer token injection and refresh, and adds a `LogInterceptor` that prints request/response bodies to the console during development:
+
+```dart api_client.dart
+@riverpod
+Dio dioClient(Ref ref) {
+  final dio = Dio(BaseOptions(
+    baseUrl: AppConstants.baseUrl,
+    connectTimeout: const Duration(seconds: 15),
+    receiveTimeout: const Duration(seconds: 15),
+  ));
+
+  dio.interceptors.add(ref.watch(authInterceptorProvider));
+  dio.interceptors.add(LogInterceptor(
+    requestBody: true,
+    responseBody: true,
+    error: true,
+  ));
+
+  return dio;
+}
+```
+
+<Warning>
+  `LogInterceptor` with `requestBody: true` will print tokens and form bodies to the console. Remove or gate it behind a `kDebugMode` check before shipping to production.
+</Warning>
+
+## POST encoding — the `datax` convention
+
+All `POST` endpoints (except photo uploads) encode their payload as a single URL-encoded form field named `datax` whose value is a JSON string.
+
+```
+Content-Type: application/x-www-form-urlencoded
+Body:         datax={"campo":"valor","otro":123}
+```
+
+The `buildFormData` helper (defined in `BaseRepository`) handles the serialisation:
+
+```dart base_repository.dart
+/// Wraps any Map into datax as form-encoded data.
+FormData buildFormData(Map<String, dynamic> json, {Map<String, MultipartFile>? files}) {
+  final map = <String, dynamic>{'datax': jsonEncode(json)};
+  if (files != null) map.addAll(files);
+  return FormData.fromMap(map);
+}
+```
+
+### Example — plain POST
+
+```bash
+curl -X POST https://taller-itla.ia3x.com/api/auth/login \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode 'datax={"matricula":"20221861","contrasena":"s3cr3t"}'
+```
+
+### Photo uploads — `multipart/form-data`
+
+Endpoints that accept file uploads use `multipart/form-data` instead of URL-encoding. The JSON payload is still sent in a `datax` field; the file(s) arrive as separate named fields.
+
+```
+Content-Type: multipart/form-data
+Fields:       datax=<json-string>   (text)
+              foto=<file>           (binary, or foto1…foto5 for maintenance)
+```
+
+```bash
+# Upload a vehicle photo
+curl -X POST https://taller-itla.ia3x.com/api/vehiculos/foto \
+  -H "Authorization: Bearer <token>" \
+  -F 'datax={"vehiculo_id":42}' \
+  -F 'foto=@/path/to/image.jpg'
+```
+
+<Note>
+  The server automatically compresses uploaded images to a maximum of 100 KB. The client may send files up to 20 MB.
+</Note>
+
+### Image proxy
+
+All `imagen` fields returned by the API are already fully-qualified proxy URLs in the form `/imagen?file=<path>`. Use them directly with `CachedNetworkImage` — no transformation needed.
+
+## Authentication
+
+Protected routes require a Bearer token in the `Authorization` header:
+
+```
+Authorization: Bearer <token>
+```
+
+Tokens are persisted in `flutter_secure_storage` under the key `token`. The `AuthInterceptor` reads the token on every outgoing request:
+
+```dart auth_interceptor.dart
+@override
+void onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+  final token = await _storage.read(key: 'token');
+  if (token != null) {
+    options.headers['Authorization'] = 'Bearer $token';
+  }
+  handler.next(options);
+}
+```
+
+### Automatic token refresh
+
+When any request returns HTTP 401, `AuthInterceptor` attempts a silent refresh before propagating the error. If the refresh succeeds, the original request is retried transparently. If it fails, all stored credentials are cleared and the user is redirected to `/login` on the next navigation event.
+
+```dart auth_interceptor.dart
+@override
+void onError(DioException err, ErrorInterceptorHandler handler) async {
+  if (err.response?.statusCode == 401) {
+    final refreshToken = await _storage.read(key: 'refreshToken');
+    if (refreshToken != null) {
+      try {
+        final dio = Dio(BaseOptions(baseUrl: AppConstants.baseUrl));
+        final res = await dio.post('/auth/refresh',
+          data: FormData.fromMap({'datax': '{"refreshToken":"$refreshToken"}'}));
+        final newToken = res.data['data']['token'];
+        final newRefresh = res.data['data']['refreshToken'];
+        await _storage.write(key: 'token', value: newToken);
+        await _storage.write(key: 'refreshToken', value: newRefresh);
+        // Retry the original request with the new token
+        err.requestOptions.headers['Authorization'] = 'Bearer $newToken';
+        final retryResponse = await dio.fetch(err.requestOptions);
+        handler.resolve(retryResponse);
+        return;
+      } catch (_) {
+        await _storage.deleteAll();
+      }
+    }
+  }
+  handler.next(err);
+}
+```
+
+## Standard response envelope
+
+Every endpoint — success or business error — returns the same JSON shape:
+
+```json
+{
+  "success": true,
+  "message": "Operación exitosa",
+  "data": { } 
+}
+```
+
+<ResponseField name="success" type="boolean" required>
+  `true` when the operation completed without errors; `false` on business-logic failures (e.g., invalid credentials, duplicate plate).
+</ResponseField>
+
+<ResponseField name="message" type="string" required>
+  Human-readable description of the result. Always present. On errors, this is the string shown to the user.
+</ResponseField>
+
+<ResponseField name="data" type="object | array">
+  The response payload. May be an object, an array, or absent when `success` is `false`.
+</ResponseField>
+
+## Error handling — the `safeCall` pattern
+
+All repositories wrap HTTP calls in `safeCall`, which maps `DioException` types to a typed `ApiException` with a user-facing message:
+
+```dart api_exceptions.dart
+class ApiException implements Exception {
+  final String message;
+  final int? statusCode;
+  final dynamic data;
+
+  ApiException({required this.message, this.statusCode, this.data});
+
+  @override
+  String toString() => 'ApiException: $message (Status: $statusCode)';
+
+  factory ApiException.fromDioError(DioException error) {
+    String message = 'Ocurrió un error inesperado';
+    int? statusCode = error.response?.statusCode;
+    dynamic data = error.response?.data;
+
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      message = 'Tiempo de espera agotado. Verifica tu conexión.';
+    } else if (error.type == DioExceptionType.badResponse) {
+      if (data is Map && data.containsKey('message')) {
+        message = data['message'];
+      } else {
+        message = 'Error del servidor ($statusCode)';
+      }
+    } else if (error.type == DioExceptionType.connectionError) {
+      message = 'No se pudo conectar al servidor. Verifica tu internet.';
+    }
+
+    return ApiException(message: message, statusCode: statusCode, data: data);
+  }
+}
+```
+
+The spec-level `safeCall` pattern used in each repository:
+
+```dart
+Future<T> safeCall<T>(Future<T> Function() call) async {
+  try {
+    return await call();
+  } on DioException catch (e) {
+    final msg = e.response?.data?['message'] ?? 'Error de conexión';
+    throw AppException(msg);
+  }
+}
+```
+
+<Tip>
+  Use `AppFlushbar.error(context, e.message)` in the presentation layer to surface `ApiException.message` to the user — never expose raw stack traces or status codes in the UI.
+</Tip>
+
+## Request flow summary
+
+<Steps>
+  <Step title="Provider reads dioClient">
+    The Riverpod-generated `dioClientProvider` is injected into every repository via `ref.read(dioClientProvider)`.
+  </Step>
+  <Step title="AuthInterceptor attaches token">
+    On every outgoing request, `AuthInterceptor.onRequest` reads the stored Bearer token from `flutter_secure_storage` and sets `Authorization: Bearer <token>`.
+  </Step>
+  <Step title="Request is dispatched">
+    For POST endpoints, the repository calls `buildFormData` to wrap the payload in `datax` before calling `dio.post(path, data: formData)`. GET endpoints pass query parameters directly.
+  </Step>
+  <Step title="Response is parsed">
+    The Dio response body is decoded as JSON. The repository reads `response.data['data']` and maps it to a Freezed model.
+  </Step>
+  <Step title="Errors are mapped">
+    `DioException` is caught and converted to `ApiException` via `ApiException.fromDioError`. The presentation layer shows the `message` string in a Flushbar.
+  </Step>
+</Steps>

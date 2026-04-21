@@ -1,0 +1,126 @@
+---
+title: 'Browse and search the vehicle catalog'
+description: 'Explore available vehicles filtered by brand, model, year, and price range. View full image galleries and technical specs — no login required.'
+---
+
+The vehicle catalog lets you explore available cars without needing an account. Use the search filters to narrow down results by brand, model, year, or price range. Tap any vehicle to open a full detail page with an image gallery, description, and complete technical specifications.
+
+## Browsing and searching
+
+Open the **Catálogo** section from the home screen quick-access grid. The catalog loads with all vehicles by default. Expand the **Filters** panel at the top of the screen to narrow results.
+
+```http
+GET /catalogo?marca=Toyota&modelo=Corolla&anio=2022&precioMin=800000&precioMax=1500000
+```
+
+All filter parameters are optional. Omit any parameter you do not need.
+
+<ParamField query="marca" type="string">
+  Vehicle brand (e.g., `Toyota`, `Honda`, `Nissan`). Case-insensitive partial match.
+</ParamField>
+
+<ParamField query="modelo" type="string">
+  Vehicle model name (e.g., `Corolla`, `Civic`). Case-insensitive partial match.
+</ParamField>
+
+<ParamField query="anio" type="number">
+  Four-digit model year (e.g., `2022`).
+</ParamField>
+
+<ParamField query="precioMin" type="number">
+  Minimum price in Dominican pesos (RD$).
+</ParamField>
+
+<ParamField query="precioMax" type="number">
+  Maximum price in Dominican pesos (RD$).
+</ParamField>
+
+The results list shows each vehicle as a row with a thumbnail image on the left and the brand, model, year, and price on the right. Tap any row to view the full detail.
+
+<Tip>
+Leave all filters empty and tap **Search** to browse the complete catalog.
+</Tip>
+
+## Vehicle detail
+
+Tapping a catalog entry opens the detail screen.
+
+```http
+GET /catalogo/detalle?id=12
+```
+
+The detail screen includes:
+
+- A full-screen image carousel at the top (scrolls through the `galeria` images)
+- Brand, model, and year as the primary heading
+- Price formatted in RD$
+- Full description text
+- A specifications table listing every key-value pair from the `especificaciones` map (e.g., transmission type, fuel type, engine displacement)
+
+## Data model reference
+
+<ResponseField name="id" type="integer" required>
+  Unique identifier for the catalog entry.
+</ResponseField>
+
+<ResponseField name="marca" type="string" required>
+  Vehicle brand name (e.g., `Toyota`).
+</ResponseField>
+
+<ResponseField name="modelo" type="string" required>
+  Vehicle model name (e.g., `Corolla Cross`).
+</ResponseField>
+
+<ResponseField name="anio" type="integer" required>
+  Model year as a four-digit integer.
+</ResponseField>
+
+<ResponseField name="precio" type="string" required>
+  Listing price in Dominican pesos (RD$), returned as a formatted string.
+</ResponseField>
+
+<ResponseField name="imagen" type="string" required>
+  URL of the primary cover image shown in the catalog list.
+</ResponseField>
+
+<ResponseField name="descripcion" type="string">
+  Full text description of the vehicle. May be `null`.
+</ResponseField>
+
+<ResponseField name="galeria" type="string[]">
+  Array of image URLs shown in the detail screen carousel. May be `null` or empty.
+</ResponseField>
+
+<ResponseField name="especificaciones" type="object">
+  Key-value map of technical specifications rendered as a table in the detail screen (e.g., `{"Transmisión": "Automática", "Motor": "2.0L", "Combustible": "Gasolina"}`). May be `null`.
+</ResponseField>
+
+## Example response
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": {
+    "id": 12,
+    "marca": "Toyota",
+    "modelo": "Corolla Cross",
+    "anio": 2022,
+    "precio": "1,250,000",
+    "imagen": "/imagen?file=catalogo/corolla_cross_cover.jpg",
+    "descripcion": "SUV compacto con tecnología híbrida, ideal para la ciudad y carretera.",
+    "galeria": [
+      "/imagen?file=catalogo/corolla_cross_1.jpg",
+      "/imagen?file=catalogo/corolla_cross_2.jpg"
+    ],
+    "especificaciones": {
+      "Motor": "2.0L 4 cilindros",
+      "Transmisión": "CVT automática",
+      "Combustible": "Gasolina",
+      "Tracción": "FWD",
+      "Capacidad del tanque": "50 L",
+      "Puertas": "5"
+    }
+  }
+}
+```

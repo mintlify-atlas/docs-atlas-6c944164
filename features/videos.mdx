@@ -1,0 +1,97 @@
+---
+title: 'Educational videos on vehicle maintenance'
+description: 'Browse a curated gallery of YouTube videos on car maintenance, engine care, brake changes, and general recommendations — no login required.'
+---
+
+The videos section gives you a curated library of YouTube content focused on keeping your vehicle in good shape. The gallery is publicly accessible — no account needed. Videos cover practical topics like oil changes, brake replacement, engine care, and general driving recommendations. Every video plays directly inside the app.
+
+## Video gallery
+
+When you open the videos section the app fetches the full library in a single request.
+
+```http
+GET /videos
+```
+
+The results display as a two-column grid. Each card shows:
+
+- The video thumbnail with a play button overlay
+- The video title (up to two lines)
+- A category label in the app's secondary color
+
+## Watching a video
+
+Tap any card to open the player screen. The video starts playing automatically using YouTube's embedded player, powered by the `youtube_player_flutter` package. Below the player, the screen shows the full title, category chip, and description.
+
+<Note>
+The player runs entirely inside the app. You do not need the YouTube app installed to watch videos.
+</Note>
+
+## Categories
+
+Videos are grouped into the following categories:
+
+<CardGroup cols={2}>
+  <Card title="Maintenance" icon="wrench">
+    General scheduled maintenance procedures and checklists.
+  </Card>
+  <Card title="Engine care" icon="gauge">
+    Oil changes, filter replacements, and engine health tips.
+  </Card>
+  <Card title="Brake changes" icon="circle-stop">
+    Step-by-step brake pad and rotor replacement guides.
+  </Card>
+  <Card title="General recommendations" icon="circle-info">
+    Driving habits, seasonal prep, and ownership best practices.
+  </Card>
+</CardGroup>
+
+## Data model reference
+
+<ResponseField name="id" type="integer" required>
+  Unique identifier for the video entry.
+</ResponseField>
+
+<ResponseField name="youtubeId" type="string" required>
+  YouTube video ID used to initialize the embedded player (e.g., `dQw4w9WgXcQ`).
+</ResponseField>
+
+<ResponseField name="titulo" type="string" required>
+  Video title displayed in the gallery card and on the player screen.
+</ResponseField>
+
+<ResponseField name="descripcion" type="string" required>
+  Full description shown below the player.
+</ResponseField>
+
+<ResponseField name="categoria" type="string" required>
+  Category label. Common values: `mantenimiento`, `cuidado del motor`, `cambio de frenos`, `recomendaciones generales`.
+</ResponseField>
+
+<ResponseField name="url" type="string" required>
+  Full YouTube URL for the video (e.g., `https://www.youtube.com/watch?v=dQw4w9WgXcQ`).
+</ResponseField>
+
+<ResponseField name="thumbnail" type="string" required>
+  URL of the video thumbnail image displayed in the gallery grid.
+</ResponseField>
+
+## Example response
+
+```json
+{
+  "success": true,
+  "message": "OK",
+  "data": [
+    {
+      "id": 3,
+      "youtubeId": "abc123XYZ",
+      "titulo": "Cómo cambiar el aceite paso a paso",
+      "descripcion": "Aprende a realizar el cambio de aceite de tu vehículo de forma segura y económica en casa.",
+      "categoria": "cuidado del motor",
+      "url": "https://www.youtube.com/watch?v=abc123XYZ",
+      "thumbnail": "https://img.youtube.com/vi/abc123XYZ/hqdefault.jpg"
+    }
+  ]
+}
+```
